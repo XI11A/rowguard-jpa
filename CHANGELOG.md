@@ -1,0 +1,14 @@
+# Changelog
+
+All notable changes to this project will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+### Added
+- M0 project skeleton: parent POM with pinned dependency management, Spotless formatting, Maven Wrapper, module stubs (`rowguard-core`, `rowguard-cli`, `rowguard-report-ui`, `rowguard-demo`), Apache-2.0 license, and GitHub Actions CI workflow.
+- M1 mapping extraction: neutral mapping model records, `MappingExtractor` with Hibernate 7.4 offline metadata bootstrapping and reflection fallback, ClassGraph entity scanning, naming strategy options, and HR demo entities.
+- M2 pushdown rules (`RG001`–`RG003`), `SqlGuard` `SELECT`-only enforcement, `information_schema.columns` identifier validation and quoting, read-only transaction handling, ClassGraph bytecode `lengthExplicit` detection, `RowGuard` builder API, `rowguard-demo/seed.sql` + `docker-compose.yml`, and Testcontainers PostgreSQL 16 integration tests.
+- M3 pushdown rules (`RG004`, `RG005`), `RG003`/`RG004` de-duplication, `CUSTOM_CONVERTER` skip notices, `--assume-default-length` rule semantics, redaction/truncation across all rules, and full 18-row demo acceptance verification.

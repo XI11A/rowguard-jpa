@@ -1,0 +1,17 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: rowguard-demo-postgres
+    environment:
+      POSTGRES_DB: rowguard_demo
+      POSTGRES_USER: rowguard_admin
+      POSTGRES_PASSWORD: rowguard_admin
+    ports:
+      - "5432:5432"
+    volumes:
+      - ./seed.sql:/docker-entrypoint-initdb.d/01-seed.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U rowguard_admin -d rowguard_demo"]
+      interval: 2s
+      timeout: 5s
+      retries: 15

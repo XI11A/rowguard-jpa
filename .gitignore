@@ -1,0 +1,34 @@
+# Maven / Java
+target/
+!.mvn/wrapper/maven-wrapper.jar
+*.class
+*.jar
+*.war
+*.ear
+*.log
+
+# Node / UI
+rowguard-report-ui/node_modules/
+rowguard-report-ui/dist/
+npm-debug.log*
+
+# IDEs & OS
+.idea/
+*.iml
+.vscode/
+.classpath
+.project
+.settings/
+.DS_Store
+Thumbs.db
+
+# Local reports / scratch
+*.html
+!rowguard-report-ui/index.html
+!docs/**/*.html
+*.json
+!package.json
+!package-lock.json
+!tsconfig.json
+!docs/assets/sample-result.json
+!rowguard-report-ui/fixtures/*.json

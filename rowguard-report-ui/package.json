@@ -1,0 +1,6 @@
+{
+  "name": "rowguard-report-ui",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Self-contained HTML report UI for rowguard-jpa (implemented in M5)"
+}
