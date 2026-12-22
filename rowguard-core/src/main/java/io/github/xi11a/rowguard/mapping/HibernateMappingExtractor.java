@@ -33,6 +33,7 @@ import java.net.URLClassLoader;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -209,6 +210,15 @@ public final class HibernateMappingExtractor implements MappingExtractor {
       }
     }
 
+    entities.sort(
+        Comparator.comparing((EntityMapping e) -> Objects.toString(e.schema(), ""))
+            .thenComparing(EntityMapping::table)
+            .thenComparing(EntityMapping::entityName));
+    notices.sort(
+        Comparator.comparing(ExtractionNotice::entity)
+            .thenComparing(ExtractionNotice::code)
+            .thenComparing(ExtractionNotice::message));
+
     return new ExtractionResult(entities, notices);
   }
 
@@ -249,6 +259,9 @@ public final class HibernateMappingExtractor implements MappingExtractor {
       }
     }
 
+    columns.sort(
+        Comparator.comparing(ColumnMapping::attributePath).thenComparing(ColumnMapping::column));
+
     return new EntityMapping(
         root.getEntityName(),
         root.getMappedClass().getName(),
@@ -272,6 +285,9 @@ public final class HibernateMappingExtractor implements MappingExtractor {
         Map.of(),
         annotationIndex,
         columns);
+
+    columns.sort(
+        Comparator.comparing(ColumnMapping::attributePath).thenComparing(ColumnMapping::column));
 
     return new EntityMapping(
         joined.getEntityName(),

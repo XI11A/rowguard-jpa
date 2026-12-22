@@ -26,6 +26,7 @@ Thumbs.db
 *.html
 !rowguard-report-ui/index.html
 !docs/**/*.html
+!rowguard-core/src/main/resources/report/template.html
 *.json
 !package.json
 !package-lock.json

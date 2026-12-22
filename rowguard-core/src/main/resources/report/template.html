@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>rowguard-jpa Scan Report</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; margin: 2rem; color: #1f2937; }
+    h1 { margin-bottom: 0.5rem; }
+    pre { background: #f3f4f6; padding: 1rem; overflow-x: auto; border-radius: 6px; }
+  </style>
+</head>
+<body>
+  <h1>rowguard-jpa Scan Report</h1>
+  <p id="status">Loading scan data...</p>
+  <pre id="preview"></pre>
+  <script id="rowguard-data" type="application/json">{}</script>
+  <script>
+    (function () {
+      var dataEl = document.getElementById("rowguard-data");
+      var parsed = JSON.parse(dataEl.textContent || "{}");
+      var count = Array.isArray(parsed.summaries) ? parsed.summaries.length : 0;
+      document.getElementById("status").textContent = "Column checks reported: " + count;
+      document.getElementById("preview").textContent = JSON.stringify(parsed, null, 2);
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,330 @@
+{
+  "meta" : {
+    "toolVersion" : "NORMALIZED",
+    "startedAt" : "1970-01-01T00:00:00Z",
+    "finishedAt" : "1970-01-01T00:00:00Z",
+    "durationMs" : 0,
+    "databaseProduct" : "PostgreSQL",
+    "databaseVersion" : "NORMALIZED",
+    "schema" : "public",
+    "entitiesScanned" : 3,
+    "columnsScanned" : 15,
+    "rulesEnabled" : [ "RG001", "RG002", "RG003", "RG004", "RG005" ],
+    "valuesRedacted" : false
+  },
+  "summaries" : [ {
+    "entity" : "demo.hr.Employee",
+    "table" : "employees",
+    "column" : "bio",
+    "ruleId" : "RG005",
+    "totalBadRows" : 2,
+    "sampledRows" : 2
+  }, {
+    "entity" : "demo.hr.Employee",
+    "table" : "employees",
+    "column" : "grade",
+    "ruleId" : "RG003",
+    "totalBadRows" : 2,
+    "sampledRows" : 2
+  }, {
+    "entity" : "demo.hr.Employee",
+    "table" : "employees",
+    "column" : "status",
+    "ruleId" : "RG001",
+    "totalBadRows" : 4,
+    "sampledRows" : 4
+  }, {
+    "entity" : "demo.hr.LeaveRequest",
+    "table" : "leave_requests",
+    "column" : "approved",
+    "ruleId" : "RG003",
+    "totalBadRows" : 4,
+    "sampledRows" : 4
+  }, {
+    "entity" : "demo.hr.LeaveRequest",
+    "table" : "leave_requests",
+    "column" : "reason",
+    "ruleId" : "RG004",
+    "totalBadRows" : 3,
+    "sampledRows" : 3
+  }, {
+    "entity" : "demo.hr.LeaveRequest",
+    "table" : "leave_requests",
+    "column" : "type",
+    "ruleId" : "RG002",
+    "totalBadRows" : 3,
+    "sampledRows" : 3
+  } ],
+  "findings" : [ {
+    "ruleId" : "RG005",
+    "severity" : "WARNING",
+    "entity" : "demo.hr.Employee",
+    "schema" : "public",
+    "table" : "employees",
+    "column" : "bio",
+    "attribute" : "bio",
+    "rowId" : {
+      "id" : 25
+    },
+    "observedValue" : "Senior platform engineer focused on reliability. Senior platform engineer focuse",
+    "message" : "Column 'bio' on demo.hr.Employee exceeds mapped length 200 (value preview: 'Senior platform engineer focused on reliability. Senior platform engineer focuse').",
+    "suggestedSql" : "ALTER TABLE \"public\".\"employees\" ALTER COLUMN \"bio\" TYPE varchar(<new_length>); -- or truncate rows exceeding 200 chars",
+    "hint" : "Increase @Column(length = ...) on 'bio' or trim oversized values in the database."
+  }, {
+    "ruleId" : "RG005",
+    "severity" : "WARNING",
+    "entity" : "demo.hr.Employee",
+    "schema" : "public",
+    "table" : "employees",
+    "column" : "bio",
+    "attribute" : "bio",
+    "rowId" : {
+      "id" : 45
+    },
+    "observedValue" : "Distributed systems architect handling legacy migrations. Distributed systems ar",
+    "message" : "Column 'bio' on demo.hr.Employee exceeds mapped length 200 (value preview: 'Distributed systems architect handling legacy migrations. Distributed systems ar').",
+    "suggestedSql" : "ALTER TABLE \"public\".\"employees\" ALTER COLUMN \"bio\" TYPE varchar(<new_length>); -- or truncate rows exceeding 200 chars",
+    "hint" : "Increase @Column(length = ...) on 'bio' or trim oversized values in the database."
+  }, {
+    "ruleId" : "RG003",
+    "severity" : "ERROR",
+    "entity" : "demo.hr.Employee",
+    "schema" : "public",
+    "table" : "employees",
+    "column" : "grade",
+    "attribute" : "grade",
+    "rowId" : {
+      "id" : 15
+    },
+    "observedValue" : null,
+    "message" : "Column 'grade' on demo.hr.Employee is NULL, but field 'grade' has primitive type 'int'.",
+    "suggestedSql" : "UPDATE \"public\".\"employees\" SET \"grade\" = 0 WHERE \"grade\" IS NULL;",
+    "hint" : "Backfill NULL rows and add NOT NULL constraint, or change 'grade' to a nullable wrapper type."
+  }, {
+    "ruleId" : "RG003",
+    "severity" : "ERROR",
+    "entity" : "demo.hr.Employee",
+    "schema" : "public",
+    "table" : "employees",
+    "column" : "grade",
+    "attribute" : "grade",
+    "rowId" : {
+      "id" : 35
+    },
+    "observedValue" : null,
+    "message" : "Column 'grade' on demo.hr.Employee is NULL, but field 'grade' has primitive type 'int'.",
+    "suggestedSql" : "UPDATE \"public\".\"employees\" SET \"grade\" = 0 WHERE \"grade\" IS NULL;",
+    "hint" : "Backfill NULL rows and add NOT NULL constraint, or change 'grade' to a nullable wrapper type."
+  }, {
+    "ruleId" : "RG001",
+    "severity" : "ERROR",
+    "entity" : "demo.hr.Employee",
+    "schema" : "public",
+    "table" : "employees",
+    "column" : "status",
+    "attribute" : "status",
+    "rowId" : {
+      "id" : 10
+    },
+    "observedValue" : "ON_SABBATICAL",
+    "message" : "Column 'status' on demo.hr.Employee contains value 'ON_SABBATICAL' which is not in [ACTIVE, ON_LEAVE, TERMINATED]",
+    "suggestedSql" : "UPDATE \"public\".\"employees\" SET \"status\" = 'ACTIVE' WHERE \"status\"::text = 'ON_SABBATICAL';",
+    "hint" : "Update the row to one of [ACTIVE, ON_LEAVE, TERMINATED] or add the missing constant to EmploymentStatus."
+  }, {
+    "ruleId" : "RG001",
+    "severity" : "ERROR",
+    "entity" : "demo.hr.Employee",
+    "schema" : "public",
+    "table" : "employees",
+    "column" : "status",
+    "attribute" : "status",
+    "rowId" : {
+      "id" : 20
+    },
+    "observedValue" : "ON_SABBATICAL",
+    "message" : "Column 'status' on demo.hr.Employee contains value 'ON_SABBATICAL' which is not in [ACTIVE, ON_LEAVE, TERMINATED]",
+    "suggestedSql" : "UPDATE \"public\".\"employees\" SET \"status\" = 'ACTIVE' WHERE \"status\"::text = 'ON_SABBATICAL';",
+    "hint" : "Update the row to one of [ACTIVE, ON_LEAVE, TERMINATED] or add the missing constant to EmploymentStatus."
+  }, {
+    "ruleId" : "RG001",
+    "severity" : "ERROR",
+    "entity" : "demo.hr.Employee",
+    "schema" : "public",
+    "table" : "employees",
+    "column" : "status",
+    "attribute" : "status",
+    "rowId" : {
+      "id" : 30
+    },
+    "observedValue" : "ON_SABBATICAL",
+    "message" : "Column 'status' on demo.hr.Employee contains value 'ON_SABBATICAL' which is not in [ACTIVE, ON_LEAVE, TERMINATED]",
+    "suggestedSql" : "UPDATE \"public\".\"employees\" SET \"status\" = 'ACTIVE' WHERE \"status\"::text = 'ON_SABBATICAL';",
+    "hint" : "Update the row to one of [ACTIVE, ON_LEAVE, TERMINATED] or add the missing constant to EmploymentStatus."
+  }, {
+    "ruleId" : "RG001",
+    "severity" : "ERROR",
+    "entity" : "demo.hr.Employee",
+    "schema" : "public",
+    "table" : "employees",
+    "column" : "status",
+    "attribute" : "status",
+    "rowId" : {
+      "id" : 40
+    },
+    "observedValue" : "active",
+    "message" : "Column 'status' on demo.hr.Employee contains value 'active' which is not in [ACTIVE, ON_LEAVE, TERMINATED]",
+    "suggestedSql" : "UPDATE \"public\".\"employees\" SET \"status\" = 'ACTIVE' WHERE \"status\"::text = 'active';",
+    "hint" : "Update the row to one of [ACTIVE, ON_LEAVE, TERMINATED] or add the missing constant to EmploymentStatus."
+  }, {
+    "ruleId" : "RG003",
+    "severity" : "ERROR",
+    "entity" : "demo.hr.LeaveRequest",
+    "schema" : "public",
+    "table" : "leave_requests",
+    "column" : "approved",
+    "attribute" : "approved",
+    "rowId" : {
+      "id" : 8
+    },
+    "observedValue" : null,
+    "message" : "Column 'approved' on demo.hr.LeaveRequest is NULL, but field 'approved' has primitive type 'boolean'.",
+    "suggestedSql" : "UPDATE \"public\".\"leave_requests\" SET \"approved\" = false WHERE \"approved\" IS NULL;",
+    "hint" : "Backfill NULL rows and add NOT NULL constraint, or change 'approved' to a nullable wrapper type."
+  }, {
+    "ruleId" : "RG003",
+    "severity" : "ERROR",
+    "entity" : "demo.hr.LeaveRequest",
+    "schema" : "public",
+    "table" : "leave_requests",
+    "column" : "approved",
+    "attribute" : "approved",
+    "rowId" : {
+      "id" : 16
+    },
+    "observedValue" : null,
+    "message" : "Column 'approved' on demo.hr.LeaveRequest is NULL, but field 'approved' has primitive type 'boolean'.",
+    "suggestedSql" : "UPDATE \"public\".\"leave_requests\" SET \"approved\" = false WHERE \"approved\" IS NULL;",
+    "hint" : "Backfill NULL rows and add NOT NULL constraint, or change 'approved' to a nullable wrapper type."
+  }, {
+    "ruleId" : "RG003",
+    "severity" : "ERROR",
+    "entity" : "demo.hr.LeaveRequest",
+    "schema" : "public",
+    "table" : "leave_requests",
+    "column" : "approved",
+    "attribute" : "approved",
+    "rowId" : {
+      "id" : 24
+    },
+    "observedValue" : null,
+    "message" : "Column 'approved' on demo.hr.LeaveRequest is NULL, but field 'approved' has primitive type 'boolean'.",
+    "suggestedSql" : "UPDATE \"public\".\"leave_requests\" SET \"approved\" = false WHERE \"approved\" IS NULL;",
+    "hint" : "Backfill NULL rows and add NOT NULL constraint, or change 'approved' to a nullable wrapper type."
+  }, {
+    "ruleId" : "RG003",
+    "severity" : "ERROR",
+    "entity" : "demo.hr.LeaveRequest",
+    "schema" : "public",
+    "table" : "leave_requests",
+    "column" : "approved",
+    "attribute" : "approved",
+    "rowId" : {
+      "id" : 32
+    },
+    "observedValue" : null,
+    "message" : "Column 'approved' on demo.hr.LeaveRequest is NULL, but field 'approved' has primitive type 'boolean'.",
+    "suggestedSql" : "UPDATE \"public\".\"leave_requests\" SET \"approved\" = false WHERE \"approved\" IS NULL;",
+    "hint" : "Backfill NULL rows and add NOT NULL constraint, or change 'approved' to a nullable wrapper type."
+  }, {
+    "ruleId" : "RG004",
+    "severity" : "WARNING",
+    "entity" : "demo.hr.LeaveRequest",
+    "schema" : "public",
+    "table" : "leave_requests",
+    "column" : "reason",
+    "attribute" : "reason",
+    "rowId" : {
+      "id" : 11
+    },
+    "observedValue" : null,
+    "message" : "Column 'reason' on demo.hr.LeaveRequest is NULL, although mapping 'reason' is declared non-nullable.",
+    "suggestedSql" : "UPDATE \"public\".\"leave_requests\" SET \"reason\" = <replacement_value> WHERE \"reason\" IS NULL;",
+    "hint" : "Backfill NULL rows and add a NOT NULL constraint, or mark 'reason' nullable in the mapping."
+  }, {
+    "ruleId" : "RG004",
+    "severity" : "WARNING",
+    "entity" : "demo.hr.LeaveRequest",
+    "schema" : "public",
+    "table" : "leave_requests",
+    "column" : "reason",
+    "attribute" : "reason",
+    "rowId" : {
+      "id" : 22
+    },
+    "observedValue" : null,
+    "message" : "Column 'reason' on demo.hr.LeaveRequest is NULL, although mapping 'reason' is declared non-nullable.",
+    "suggestedSql" : "UPDATE \"public\".\"leave_requests\" SET \"reason\" = <replacement_value> WHERE \"reason\" IS NULL;",
+    "hint" : "Backfill NULL rows and add a NOT NULL constraint, or mark 'reason' nullable in the mapping."
+  }, {
+    "ruleId" : "RG004",
+    "severity" : "WARNING",
+    "entity" : "demo.hr.LeaveRequest",
+    "schema" : "public",
+    "table" : "leave_requests",
+    "column" : "reason",
+    "attribute" : "reason",
+    "rowId" : {
+      "id" : 33
+    },
+    "observedValue" : null,
+    "message" : "Column 'reason' on demo.hr.LeaveRequest is NULL, although mapping 'reason' is declared non-nullable.",
+    "suggestedSql" : "UPDATE \"public\".\"leave_requests\" SET \"reason\" = <replacement_value> WHERE \"reason\" IS NULL;",
+    "hint" : "Backfill NULL rows and add a NOT NULL constraint, or mark 'reason' nullable in the mapping."
+  }, {
+    "ruleId" : "RG002",
+    "severity" : "ERROR",
+    "entity" : "demo.hr.LeaveRequest",
+    "schema" : "public",
+    "table" : "leave_requests",
+    "column" : "type",
+    "attribute" : "type",
+    "rowId" : {
+      "id" : 5
+    },
+    "observedValue" : "7",
+    "message" : "Column 'type' on demo.hr.LeaveRequest contains ordinal 7 outside valid range [0, 2].",
+    "suggestedSql" : "UPDATE \"public\".\"leave_requests\" SET \"type\" = 0 WHERE \"type\" < 0 OR \"type\" >= 3;",
+    "hint" : "Update the ordinal to a valid index in [ANNUAL, SICK, UNPAID] or consider migrating to @Enumerated(EnumType.STRING)."
+  }, {
+    "ruleId" : "RG002",
+    "severity" : "ERROR",
+    "entity" : "demo.hr.LeaveRequest",
+    "schema" : "public",
+    "table" : "leave_requests",
+    "column" : "type",
+    "attribute" : "type",
+    "rowId" : {
+      "id" : 12
+    },
+    "observedValue" : "7",
+    "message" : "Column 'type' on demo.hr.LeaveRequest contains ordinal 7 outside valid range [0, 2].",
+    "suggestedSql" : "UPDATE \"public\".\"leave_requests\" SET \"type\" = 0 WHERE \"type\" < 0 OR \"type\" >= 3;",
+    "hint" : "Update the ordinal to a valid index in [ANNUAL, SICK, UNPAID] or consider migrating to @Enumerated(EnumType.STRING)."
+  }, {
+    "ruleId" : "RG002",
+    "severity" : "ERROR",
+    "entity" : "demo.hr.LeaveRequest",
+    "schema" : "public",
+    "table" : "leave_requests",
+    "column" : "type",
+    "attribute" : "type",
+    "rowId" : {
+      "id" : 19
+    },
+    "observedValue" : "-1",
+    "message" : "Column 'type' on demo.hr.LeaveRequest contains ordinal -1 outside valid range [0, 2].",
+    "suggestedSql" : "UPDATE \"public\".\"leave_requests\" SET \"type\" = 0 WHERE \"type\" < 0 OR \"type\" >= 3;",
+    "hint" : "Update the ordinal to a valid index in [ANNUAL, SICK, UNPAID] or consider migrating to @Enumerated(EnumType.STRING)."
+  } ],
+  "notices" : [ ]
+}
