@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-25
+
 ### Added
 - M11 opt-in orphan foreign key integrity rule: `ForeignKeyTarget` extraction for single-column `@ManyToOne`/`@OneToOne` associations in `HibernateMappingExtractor`, `RG010` (`ORPHAN_FOREIGN_KEY`, opt-in via `Rule.optIn()`, `Rules.defaults()` vs `Rules.all()`, `--include-opt-in`, and `RowGuard.Builder.includeOptInRules(true)`), cross-table target validation (`MISSING_TARGET_TABLE`, `MISSING_TARGET_COLUMN`, `TYPE_MISMATCH` notices) in `RuleEngine`, `docs/rules/RG010.md` synced with `rowguard explain`, unit tests, and Testcontainers `OrphanForeignKeyRuleIT`.
 
