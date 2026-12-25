@@ -886,6 +886,7 @@ public final class HibernateMappingExtractor implements MappingExtractor {
               .enableFieldInfo()
               .enableMethodInfo()
               .enableAnnotationInfo()
+              .ignoreClassVisibility()
               .ignoreFieldVisibility()
               .ignoreMethodVisibility()
               .enableClasspath()

@@ -87,6 +87,12 @@ ScanResult result = guard.scan();
 boolean hasErrors = result.hasFindingsAtOrAbove(Severity.ERROR);
 ```
 
+And in JUnit 5 tests via `rowguard-junit`:
+
+```java
+RowGuardAssertions.assertNoBadRows(entityManagerFactory, dataSource);
+```
+
 ## Rules
 
 | ID | Name | Severity | Bad row condition | Docs |
