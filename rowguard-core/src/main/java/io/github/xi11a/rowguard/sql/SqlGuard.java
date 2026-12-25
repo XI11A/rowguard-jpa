@@ -82,6 +82,8 @@ public final class SqlGuard {
         i = skipSingleQuoted(sql, i);
       } else if (c == '"') {
         i = skipDoubleQuoted(sql, i);
+      } else if (c == '`') {
+        i = skipBacktickQuoted(sql, i);
       } else if (c == ';') {
         sawTerminatingSemicolon = true;
         i++;
@@ -170,5 +172,22 @@ public final class SqlGuard {
       }
     }
     throw new IllegalStateException("Unterminated SQL quoted identifier");
+  }
+
+  private static int skipBacktickQuoted(String sql, int pos) {
+    int len = sql.length();
+    int i = pos + 1;
+    while (i < len) {
+      if (sql.charAt(i) == '`') {
+        if (i + 1 < len && sql.charAt(i + 1) == '`') {
+          i += 2;
+        } else {
+          return i + 1;
+        }
+      } else {
+        i++;
+      }
+    }
+    throw new IllegalStateException("Unterminated SQL backtick-quoted identifier");
   }
 }

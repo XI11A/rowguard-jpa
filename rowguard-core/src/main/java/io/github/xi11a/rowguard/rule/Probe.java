@@ -218,6 +218,7 @@ public record Probe(
     int depth = 0;
     boolean inSingle = false;
     boolean inDouble = false;
+    boolean inBacktick = false;
     int len = sql.length();
     for (int i = 0; i < len; i++) {
       char c = sql.charAt(i);
@@ -241,10 +242,22 @@ public record Probe(
         }
         continue;
       }
+      if (inBacktick) {
+        if (c == '`') {
+          if (i + 1 < len && sql.charAt(i + 1) == '`') {
+            i++;
+          } else {
+            inBacktick = false;
+          }
+        }
+        continue;
+      }
       if (c == '\'') {
         inSingle = true;
       } else if (c == '"') {
         inDouble = true;
+      } else if (c == '`') {
+        inBacktick = true;
       } else if (c == '(') {
         depth++;
       } else if (c == ')') {
