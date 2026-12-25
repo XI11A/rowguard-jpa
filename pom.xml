@@ -6,7 +6,7 @@
 
   <groupId>io.github.xi11a</groupId>
   <artifactId>rowguard-jpa</artifactId>
-  <version>0.7.0</version>
+  <version>0.8.0-SNAPSHOT</version>
   <packaging>pom</packaging>
 
   <name>rowguard-jpa</name>
@@ -41,6 +41,7 @@
     <module>rowguard-cli</module>
     <module>rowguard-junit</module>
     <module>rowguard-maven-plugin</module>
+    <module>rowguard-spring-boot-starter</module>
   </modules>
 
   <properties>

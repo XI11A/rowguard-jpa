@@ -110,6 +110,8 @@ Or in Maven `verify` via `rowguard-maven-plugin`:
 </plugin>
 ```
 
+Or expose a read-only Spring Boot Actuator endpoint (`/actuator/rowguard`) via `rowguard-spring-boot-starter` (`rowguard.redact-values=true` by default).
+
 ## Rules
 
 | ID | Name | Severity | Bad row condition | Docs |
