@@ -13,10 +13,14 @@ import java.nio.file.Path;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 class HtmlReporterTest {
+
+  private static final Pattern EXTERNAL_LINK_TAG =
+      Pattern.compile("<link\\b[^>]*https?://", Pattern.CASE_INSENSITIVE);
 
   @TempDir Path tempDir;
 
@@ -58,13 +62,18 @@ class HtmlReporterTest {
     reporter.write(result, output);
 
     String html = Files.readString(output);
+    assertThat(html.toLowerCase()).contains("<!doctype html>");
     assertThat(html)
-        .contains("<!DOCTYPE html>")
         .contains("<script id=\"rowguard-data\" type=\"application/json\">")
+        .contains("<style")
+        .contains("<script type=\"module\"")
         .contains("\"ruleId\" : \"RG005\"")
         .contains("<\\/script>")
         .doesNotContain("</script><script>alert(1)</script>")
-        .doesNotContain("http://")
-        .doesNotContain("https://");
+        .doesNotContain("<script src=")
+        .doesNotContain("fonts.googleapis.com")
+        .doesNotContain("fetch(\"http")
+        .doesNotContain("fetch('http")
+        .doesNotContainPattern(EXTERNAL_LINK_TAG);
   }
 }

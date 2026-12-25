@@ -69,7 +69,11 @@ class GoldenReportIT {
     assertThat(actualJson).isEqualTo(expectedJson);
 
     String html = new HtmlReporter().format(normalized);
-    assertThat(html).contains("<script id=\"rowguard-data\" type=\"application/json\">");
+    assertThat(html)
+        .contains("rowguard-jpa Scan Report")
+        .contains("<style")
+        .contains("<script type=\"module\"")
+        .contains("<script id=\"rowguard-data\" type=\"application/json\">");
     assertThat(html).contains("\"RG001\"").contains("\"RG005\"");
   }
 

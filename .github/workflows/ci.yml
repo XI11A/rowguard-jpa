@@ -26,5 +26,20 @@ jobs:
           java-version: ${{ matrix.java }}
           cache: maven
 
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: rowguard-report-ui/package-lock.json
+
+      - name: Lint, test, and build report UI
+        working-directory: rowguard-report-ui
+        run: |
+          npm ci
+          npm run lint
+          npm test
+          npm run build
+
       - name: Build and verify
         run: ./mvnw -B verify
