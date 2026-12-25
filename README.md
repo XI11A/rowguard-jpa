@@ -52,7 +52,7 @@ rowguard --version
 
 Exit codes: `0` no findings at/above `--fail-on` (`error` by default, or `warning` / `none`), `1` findings present, `2` configuration or usage error, `3` runtime/connection/classloading error.
 
-Key flags: `--classpath`, `--schema`, `--naming-strategy <spring|jpa|fqcn>`, `--hibernate-property k=v`, `--rules default|all|RG001,...`, `--include-opt-in`, `--exclude-entity <glob>`, `--exclude-table <glob>`, `--assume-default-length`, `--redact-values`, `--changed-since <iso-instant>`, `--watermark-column <col|table=col>`, `--max-findings-per-rule`, `--statement-timeout`, `--quiet`, `--verbose`.
+Key flags: `--config <path>`, `--classpath`, `--schema`, `--naming-strategy <spring|jpa|fqcn>`, `--hibernate-property k=v`, `--rules default|all|RG001,...`, `--include-opt-in`, `--exclude-entity <glob>`, `--exclude-table <glob>`, `--exclude-column <glob>`, `--assume-default-length`, `--redact-values`, `--changed-since <iso-instant>`, `--watermark-column <col|table=col>`, `--max-findings-per-rule`, `--statement-timeout`, `--quiet`, `--verbose`.
 
 ## CI usage
 
@@ -99,7 +99,7 @@ Or in Maven `verify` via `rowguard-maven-plugin`:
 <plugin>
   <groupId>io.github.xi11a</groupId>
   <artifactId>rowguard-maven-plugin</artifactId>
-  <version>0.7.0</version>
+  <version>1.0.0</version>
   <configuration>
     <jdbcUrl>${env.ROWGUARD_JDBC_URL}</jdbcUrl>
     <user>rowguard_ro</user>
@@ -137,15 +137,14 @@ Or expose a read-only Spring Boot Actuator endpoint (`/actuator/rowguard`) via `
 
 ## Limitations
 
-- **PostgreSQL 16+ only** in v1.
+- **PostgreSQL 16+ only** in v1 (v2 adds MySQL & MariaDB behind `DbDialect`).
 - Custom `@Convert` / `@Converter(autoApply = true)` columns and `@Inheritance(TABLE_PER_CLASS)` entities are skipped with explicit notices rather than guessed.
 - Soft-delete filters (`@SQLRestriction`, `@Where`, `@Filter`) are intentionally ignored so deleted rows loaded by native queries or audit paths are still checked.
 
-## Roadmap
+## Roadmap (v2.0+)
 
-- MySQL / MariaDB dialect support behind a dialect abstraction.
-- Additional rules: numeric overflow checks, `@Temporal` / Java time parsing, UUID validation, and opt-in orphan foreign-key checks.
-- Maven/Gradle verify-phase plugins and an optional JUnit assertion helper (`rowguard-junit`).
+- MySQL 8.x & MariaDB 11.x dialect implementations (`MySqlDialect`, `MariaDbDialect`) behind the `DbDialect` SPI.
+- Multi-database CLI, Maven plugin, Spring Boot starter, and Docker Compose demo profiles.
 
 ## Architecture & Contributing
 

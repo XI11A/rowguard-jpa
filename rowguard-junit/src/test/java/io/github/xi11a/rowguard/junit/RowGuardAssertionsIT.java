@@ -117,6 +117,19 @@ class RowGuardAssertionsIT {
                   Severity.ERROR,
                   builder -> builder.excludeTable("employees").excludeTable("leave_requests")))
           .doesNotThrowAnyException();
+
+      assertThatThrownBy(() -> RowGuardAssertions.assertNoBadRows(emf, dataSource, true))
+          .isInstanceOf(AssertionFailedError.class)
+          .hasMessageContaining("RG001");
+
+      // Future changedSince with a missing watermark column skips safely via notice (0 bad rows)
+      assertThatCode(() ->
+              RowGuardAssertions.assertNoBadRows(
+                  emf,
+                  dataSource,
+                  java.time.Instant.parse("2099-01-01T00:00:00Z"),
+                  "nonexistent_watermark_col"))
+          .doesNotThrowAnyException();
     }
   }
 
