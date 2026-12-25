@@ -41,6 +41,20 @@ jobs:
           npm test
           npm run build
 
+      - name: Cache Maven wrapper
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/wrapper
+          key: ${{ runner.os }}-maven-wrapper-${{ hashFiles('.mvn/wrapper/maven-wrapper.properties') }}
+
+      - name: Bootstrap Maven wrapper
+        run: |
+          if ! ./mvnw --version; then
+            echo "Default Maven wrapper download failed; falling back to Google Maven Central mirror"
+            echo "MVNW_REPOURL=https://maven-central.storage-download.googleapis.com/maven2" >> "$GITHUB_ENV"
+            MVNW_REPOURL="https://maven-central.storage-download.googleapis.com/maven2" MVNW_VERBOSE=true ./mvnw --version
+          fi
+
       - name: Build and verify (unit tests, Testcontainers, JaCoCo >= 80%)
         run: ./mvnw -B verify
 
