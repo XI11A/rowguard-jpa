@@ -7,8 +7,6 @@
 
 A read-only scanner that checks the **real rows in your PostgreSQL, MySQL, or MariaDB database** against your **JPA/Hibernate entity mappings** and reports the rows that would crash or misbehave when the application loads them — before production finds them for you.
 
-![rowguard-jpa HTML report](docs/assets/report-screenshot.png)
-
 ![rowguard-jpa interactive HTML report demo](docs/assets/demo.gif)
 
 ## Why this exists
