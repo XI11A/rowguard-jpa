@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-25
+
 ### Added
 - M0 project skeleton: parent POM with pinned dependency management, Spotless formatting, Maven Wrapper, module stubs (`rowguard-core`, `rowguard-cli`, `rowguard-report-ui`, `rowguard-demo`), Apache-2.0 license, and GitHub Actions CI workflow.
 - M1 mapping extraction: neutral mapping model records, `MappingExtractor` with Hibernate 7.4 offline metadata bootstrapping and reflection fallback, ClassGraph entity scanning, naming strategy options, and HR demo entities.
