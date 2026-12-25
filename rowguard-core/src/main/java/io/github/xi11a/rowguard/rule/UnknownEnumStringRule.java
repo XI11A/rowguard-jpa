@@ -7,7 +7,6 @@ import io.github.xi11a.rowguard.model.JavaKind;
 import io.github.xi11a.rowguard.model.Severity;
 import io.github.xi11a.rowguard.sql.SchemaIntrospector.ColumnMetadata;
 import io.github.xi11a.rowguard.sql.SqlIdentifier;
-import java.util.List;
 
 /**
  * {@code RG001}: Detects rows containing string values that do not match any constant of a
@@ -45,7 +44,13 @@ public final class UnknownEnumStringRule implements Rule {
 
   @Override
   public String checkTypeCompatibility(ColumnMapping column, ColumnMetadata dbColumn) {
-    if (dbColumn.isNumeric()) {
+    return checkTypeCompatibility(column, dbColumn, RuleContext.defaults());
+  }
+
+  @Override
+  public String checkTypeCompatibility(
+      ColumnMapping column, ColumnMetadata dbColumn, RuleContext context) {
+    if (context.dialect().isNumericType(dbColumn)) {
       return "Column "
           + dbColumn.name()
           + " has numeric database type '"
@@ -63,16 +68,17 @@ public final class UnknownEnumStringRule implements Rule {
       String table,
       String dbColumnName,
       RuleContext context) {
-    String quotedCol = SqlIdentifier.quote(dbColumnName);
-    String expr = quotedCol + "::text";
-    String predicate = quotedCol + " IS NOT NULL AND " + expr + " <> ALL (?)";
+    var dialect = context.dialect();
+    String quotedCol = dialect.quoteIdentifier(dbColumnName);
+    var fragment = dialect.unknownEnumStringPredicate(quotedCol, null, column.enumMapping());
     return Probe.of(
+        dialect,
         schema,
         table,
         entity.idColumns(),
-        expr,
-        predicate,
-        List.of(SqlParam.textArray(column.enumMapping().constants())));
+        dialect.castAsTextExpr(quotedCol),
+        fragment.sql(),
+        fragment.params());
   }
 
   @Override

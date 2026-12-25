@@ -52,6 +52,20 @@ public interface Rule {
   }
 
   /**
+   * Checks whether the actual database column type is compatible with this rule under {@code
+   * context}.
+   *
+   * @param column mapped column metadata
+   * @param dbColumn database column metadata from {@code information_schema.columns}
+   * @param context rule evaluation context
+   * @return {@code null} if compatible, or a skip reason message for a {@code TYPE_MISMATCH} notice
+   */
+  default String checkTypeCompatibility(
+      ColumnMapping column, ColumnMetadata dbColumn, RuleContext context) {
+    return checkTypeCompatibility(column, dbColumn);
+  }
+
+  /**
    * Builds the pushdown SQL {@link Probe} for the verified {@code schema.table} and {@code column}.
    *
    * @param entity entity mapping

@@ -1,5 +1,7 @@
 package io.github.xi11a.rowguard.engine;
 
+import io.github.xi11a.rowguard.dialect.DbDialect;
+import io.github.xi11a.rowguard.dialect.DialectRegistry;
 import io.github.xi11a.rowguard.mapping.ExtractionNotice;
 import io.github.xi11a.rowguard.mapping.ExtractionResult;
 import io.github.xi11a.rowguard.model.ColumnMapping;
@@ -35,18 +37,18 @@ import javax.sql.DataSource;
 
 /**
  * Executes pushdown SQL {@link Probe}s for extracted {@link EntityMapping}s inside a read-only
- * PostgreSQL transaction.
+ * database transaction.
  */
 public final class RuleEngine {
 
   private static final int MAX_OBSERVED_VALUE_LENGTH = 80;
   private static final String REDACTED_MARKER = "\u00abredacted\u00bb";
 
-  private final SchemaIntrospector introspector;
+  private final SchemaIntrospector customIntrospector;
 
-  /** Creates a rule engine with the default {@link SchemaIntrospector}. */
+  /** Creates a rule engine resolving {@link SchemaIntrospector} per active {@link DbDialect}. */
   public RuleEngine() {
-    this(new SchemaIntrospector());
+    this.customIntrospector = null;
   }
 
   /**
@@ -55,14 +57,14 @@ public final class RuleEngine {
    * @param introspector schema metadata reader
    */
   public RuleEngine(SchemaIntrospector introspector) {
-    this.introspector = Objects.requireNonNull(introspector, "introspector must not be null");
+    this.customIntrospector = Objects.requireNonNull(introspector, "introspector must not be null");
   }
 
   /**
    * Scans the database for all violations of {@code rules} across {@code extractionResult}.
    *
    * @param extractionResult extracted entity mappings and mapping-level notices
-   * @param dataSource target PostgreSQL data source
+   * @param dataSource target database data source
    * @param defaultSchema fallback schema when an entity does not specify one
    * @param rules enabled rules
    * @param ruleContext scan rule options
@@ -96,7 +98,7 @@ public final class RuleEngine {
    * optionally narrowing probes to rows at or after {@code incrementalConfig.changedSince()}.
    *
    * @param extractionResult extracted entity mappings and mapping-level notices
-   * @param dataSource target PostgreSQL data source
+   * @param dataSource target database data source
    * @param defaultSchema fallback schema when an entity does not specify one
    * @param rules enabled rules
    * @param ruleContext scan rule options
@@ -116,9 +118,47 @@ public final class RuleEngine {
       String toolVersion,
       IncrementalConfig incrementalConfig)
       throws SQLException {
+    return execute(
+        extractionResult,
+        dataSource,
+        defaultSchema,
+        rules,
+        ruleContext,
+        statementTimeoutSeconds,
+        toolVersion,
+        incrementalConfig,
+        null);
+  }
+
+  /**
+   * Scans the database using {@code dialectOverride} (or auto-detecting from JDBC connection
+   * metadata when {@code dialectOverride} is {@code null}).
+   *
+   * @param extractionResult extracted entity mappings and mapping-level notices
+   * @param dataSource target database data source
+   * @param defaultSchema fallback schema when an entity does not specify one (may be {@code null})
+   * @param rules enabled rules
+   * @param ruleContext scan rule options
+   * @param statementTimeoutSeconds statement timeout in seconds
+   * @param toolVersion version recorded in {@link Meta}
+   * @param incrementalConfig incremental timestamp watermark settings
+   * @param dialectOverride explicit database dialect, or {@code null} to auto-detect
+   * @return scan result
+   * @throws SQLException on JDBC failure
+   */
+  public ScanResult execute(
+      ExtractionResult extractionResult,
+      DataSource dataSource,
+      String defaultSchema,
+      List<Rule> rules,
+      RuleContext ruleContext,
+      int statementTimeoutSeconds,
+      String toolVersion,
+      IncrementalConfig incrementalConfig,
+      DbDialect dialectOverride)
+      throws SQLException {
     Objects.requireNonNull(extractionResult, "extractionResult must not be null");
     Objects.requireNonNull(dataSource, "dataSource must not be null");
-    Objects.requireNonNull(defaultSchema, "defaultSchema must not be null");
     Objects.requireNonNull(rules, "rules must not be null");
     Objects.requireNonNull(ruleContext, "ruleContext must not be null");
     Objects.requireNonNull(incrementalConfig, "incrementalConfig must not be null");
@@ -135,11 +175,30 @@ public final class RuleEngine {
     DbExecutionOutcome outcome =
         ReadOnlyConnectionSupport.inReadOnlyTransaction(
             dataSource,
+            dialectOverride,
             statementTimeoutSeconds,
             conn -> {
+              DbDialect activeDialect =
+                  dialectOverride != null ? dialectOverride : DialectRegistry.forConnection(conn);
+              RuleContext activeContext =
+                  new RuleContext(
+                      ruleContext.assumeDefaultLength(),
+                      ruleContext.maxFindingsPerRule(),
+                      ruleContext.redactValues(),
+                      activeDialect);
+              SchemaIntrospector activeIntrospector =
+                  customIntrospector != null
+                      ? customIntrospector
+                      : new SchemaIntrospector(activeDialect);
+              String effectiveDefaultSchema = activeDialect.defaultSchema(conn, defaultSchema);
+
               DatabaseMetaData dbMeta = conn.getMetaData();
-              String dbProduct = nonNull(dbMeta.getDatabaseProductName(), "PostgreSQL");
-              String dbVersion = nonNull(dbMeta.getDatabaseProductVersion(), "unknown");
+              String dbProduct =
+                  nonNull(
+                      dbMeta == null ? null : dbMeta.getDatabaseProductName(),
+                      activeDialect.displayName());
+              String dbVersion =
+                  nonNull(dbMeta == null ? null : dbMeta.getDatabaseProductVersion(), "unknown");
               int entitiesScanned = 0;
               int columnsScanned = 0;
               Map<String, TableMetadata> tableCache = new LinkedHashMap<>();
@@ -148,9 +207,10 @@ public final class RuleEngine {
                 String schema =
                     entity.schema() != null && !entity.schema().isBlank()
                         ? entity.schema()
-                        : defaultSchema;
+                        : effectiveDefaultSchema;
                 TableMetadata tableMeta =
-                    inspectTableCached(conn, schema, entity.table(), tableCache);
+                    inspectTableCached(
+                        conn, activeIntrospector, schema, entity.table(), tableCache);
                 if (!tableMeta.exists()) {
                   notices.add(
                       new Notice(
@@ -201,7 +261,7 @@ public final class RuleEngine {
                                 + " was not found in information_schema.columns; skipping entity."));
                     continue;
                   }
-                  if (!wmMeta.isTemporalWatermark()) {
+                  if (!activeDialect.isTemporalWatermarkType(wmMeta)) {
                     notices.add(
                         new Notice(
                             "SKIPPED",
@@ -268,7 +328,7 @@ public final class RuleEngine {
 
                   columnsScanned++;
                   for (Rule rule : rules) {
-                    if (!rule.appliesTo(col, ruleContext)) {
+                    if (!rule.appliesTo(col, activeContext)) {
                       continue;
                     }
                     Probe probe;
@@ -280,10 +340,14 @@ public final class RuleEngine {
                       String targetSchema =
                           fkTarget.targetSchema() != null && !fkTarget.targetSchema().isBlank()
                               ? fkTarget.targetSchema()
-                              : defaultSchema;
+                              : effectiveDefaultSchema;
                       TableMetadata targetTableMeta =
                           inspectTableCached(
-                              conn, targetSchema, fkTarget.targetTable(), tableCache);
+                              conn,
+                              activeIntrospector,
+                              targetSchema,
+                              fkTarget.targetTable(),
+                              tableCache);
                       if (!targetTableMeta.exists()) {
                         notices.add(
                             new Notice(
@@ -319,7 +383,8 @@ public final class RuleEngine {
                         continue;
                       }
                       String fkIncompatibility =
-                          orphanRule.checkTargetCompatibility(col, dbCol, targetDbCol);
+                          orphanRule.checkTargetCompatibility(
+                              col, dbCol, targetDbCol, activeContext);
                       if (fkIncompatibility != null) {
                         notices.add(
                             new Notice(
@@ -339,9 +404,10 @@ public final class RuleEngine {
                               targetSchema,
                               fkTarget.targetTable(),
                               targetDbCol.name(),
-                              ruleContext);
+                              activeContext);
                     } else {
-                      String incompatibility = rule.checkTypeCompatibility(col, dbCol);
+                      String incompatibility =
+                          rule.checkTypeCompatibility(col, dbCol, activeContext);
                       if (incompatibility != null) {
                         notices.add(
                             new Notice(
@@ -355,11 +421,12 @@ public final class RuleEngine {
                               schema,
                               entity.table(),
                               dbCol.name(),
-                              ruleContext);
+                              activeContext);
                     }
                     if (incrementalConfig.enabled()) {
                       probe =
                           probe.withWatermark(
+                              activeDialect,
                               schema,
                               entity.table(),
                               verifiedWatermarkCol,
@@ -377,7 +444,7 @@ public final class RuleEngine {
                               schema,
                               entity.table(),
                               dbCol.name(),
-                              ruleContext,
+                              activeContext,
                               statementTimeoutSeconds);
                       findings.addAll(sampled);
                       summaries.add(
@@ -392,20 +459,21 @@ public final class RuleEngine {
                   }
                 }
               }
-              return new DbExecutionOutcome(dbProduct, dbVersion, entitiesScanned, columnsScanned);
+              return new DbExecutionOutcome(
+                  dbProduct, dbVersion, effectiveDefaultSchema, entitiesScanned, columnsScanned);
             });
 
     Instant finishedAt = Instant.now();
     long durationMs = Math.max(0L, Duration.between(startedAt, finishedAt).toMillis());
     Meta meta =
         new Meta(
-            nonNull(toolVersion, "0.8.0"),
+            nonNull(toolVersion, "0.9.0-SNAPSHOT"),
             startedAt,
             finishedAt,
             durationMs,
             outcome.dbProduct(),
             outcome.dbVersion(),
-            defaultSchema,
+            outcome.resolvedSchema(),
             outcome.entitiesScanned(),
             outcome.columnsScanned(),
             rules.stream().map(Rule::id).toList(),
@@ -539,7 +607,11 @@ public final class RuleEngine {
   }
 
   private TableMetadata inspectTableCached(
-      Connection conn, String schema, String table, Map<String, TableMetadata> cache)
+      Connection conn,
+      SchemaIntrospector introspector,
+      String schema,
+      String table,
+      Map<String, TableMetadata> cache)
       throws SQLException {
     String key = schema + "." + table;
     TableMetadata cached = cache.get(key);
@@ -556,5 +628,9 @@ public final class RuleEngine {
   }
 
   private record DbExecutionOutcome(
-      String dbProduct, String dbVersion, int entitiesScanned, int columnsScanned) {}
+      String dbProduct,
+      String dbVersion,
+      String resolvedSchema,
+      int entitiesScanned,
+      int columnsScanned) {}
 }

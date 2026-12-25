@@ -6,7 +6,6 @@ import io.github.xi11a.rowguard.model.JsonShape;
 import io.github.xi11a.rowguard.model.Severity;
 import io.github.xi11a.rowguard.sql.SchemaIntrospector.ColumnMetadata;
 import io.github.xi11a.rowguard.sql.SqlIdentifier;
-import java.util.List;
 
 /**
  * {@code RG009}: Detects invalid JSON syntax or mismatched top-level JSON structure ({@code object}
@@ -42,14 +41,13 @@ public final class InvalidJsonShapeRule implements Rule {
 
   @Override
   public String checkTypeCompatibility(ColumnMapping column, ColumnMetadata dbColumn) {
-    if (dbColumn.isNumeric()) {
-      return "Column "
-          + dbColumn.name()
-          + " has numeric database type '"
-          + dbColumn.dataType()
-          + "' but is mapped as JSON; skipping RG009.";
-    }
-    return null;
+    return checkTypeCompatibility(column, dbColumn, RuleContext.defaults());
+  }
+
+  @Override
+  public String checkTypeCompatibility(
+      ColumnMapping column, ColumnMetadata dbColumn, RuleContext context) {
+    return context.dialect().checkJsonCompatibility(column, dbColumn);
   }
 
   @Override
@@ -60,30 +58,17 @@ public final class InvalidJsonShapeRule implements Rule {
       String table,
       String dbColumnName,
       RuleContext context) {
-    String quotedCol = SqlIdentifier.quote(dbColumnName);
-    String expr = quotedCol + "::text";
-
-    if (column.jsonShape() == JsonShape.ANY) {
-      String predicate = quotedCol + " IS NOT NULL AND NOT pg_input_is_valid(" + expr + ", ?)";
-      return Probe.of(
-          schema, table, entity.idColumns(), expr, predicate, List.of(SqlParam.ofString("jsonb")));
-    }
-
-    String expectedType = expectedJsonbType(column.jsonShape());
-    String predicate =
-        quotedCol
-            + " IS NOT NULL AND CASE WHEN pg_input_is_valid("
-            + expr
-            + ", ?) THEN jsonb_typeof("
-            + quotedCol
-            + "::jsonb) <> ? ELSE true END";
+    var dialect = context.dialect();
+    String quotedCol = dialect.quoteIdentifier(dbColumnName);
+    var fragment = dialect.invalidJsonShapePredicate(quotedCol, column.jsonShape());
     return Probe.of(
+        dialect,
         schema,
         table,
         entity.idColumns(),
-        expr,
-        predicate,
-        List.of(SqlParam.ofString("jsonb"), SqlParam.ofString(expectedType)));
+        dialect.castAsTextExpr(quotedCol),
+        fragment.sql(),
+        fragment.params());
   }
 
   @Override
