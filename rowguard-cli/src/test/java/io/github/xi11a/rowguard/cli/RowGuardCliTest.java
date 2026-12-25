@@ -16,7 +16,7 @@ class RowGuardCliTest {
   @TempDir Path tempDir;
 
   @Test
-  void rulesCommandPrintsAllFiveRules() {
+  void rulesCommandPrintsAllRules() {
     RunResult run = runCli(Map.of(), "rules");
     assertThat(run.exitCode()).isZero();
     assertThat(run.out())
@@ -25,8 +25,11 @@ class RowGuardCliTest {
         .contains("RG003")
         .contains("RG004")
         .contains("RG005")
+        .contains("RG006")
+        .contains("RG007")
         .contains("UNKNOWN_ENUM_STRING")
-        .contains("STRING_EXCEEDS_LENGTH");
+        .contains("NUMERIC_OVERFLOW")
+        .contains("INVALID_UUID");
   }
 
   @Test
@@ -36,7 +39,7 @@ class RowGuardCliTest {
             ? Path.of("..").toAbsolutePath().normalize()
             : Path.of(".").toAbsolutePath().normalize();
 
-    for (String id : new String[] {"rg001", "RG002", "RG003", "RG004", "RG005"}) {
+    for (String id : new String[] {"rg001", "RG002", "RG003", "RG004", "RG005", "RG006", "RG007"}) {
       RunResult run = runCli(Map.of(), "explain", id);
       assertThat(run.exitCode()).isZero();
       String canonicalId = id.toUpperCase();

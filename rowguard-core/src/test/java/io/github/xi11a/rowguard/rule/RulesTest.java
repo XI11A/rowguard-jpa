@@ -291,13 +291,124 @@ class RulesTest {
   }
 
   @Test
-  void rulesRegistryContainsAllFiveRulesAndResolvesIds() {
+  void rg006BuildsBigDecimalBoundProbeAndRejectsNonNumericOrConvertedColumns() {
+    Rule rg006 = new NumericOverflowRule();
+    assertThat(rg006.id()).isEqualTo("RG006");
+    assertThat(rg006.severity()).isEqualTo(Severity.ERROR);
+
+    ColumnMapping shortCol =
+        new ColumnMapping(
+            "retries",
+            "retries",
+            JavaKind.PRIMITIVE,
+            "short",
+            true,
+            false,
+            null,
+            false,
+            null,
+            false,
+            false);
+    ColumnMapping stringCol =
+        new ColumnMapping(
+            "label",
+            "label",
+            JavaKind.STRING,
+            String.class.getName(),
+            false,
+            true,
+            null,
+            false,
+            null,
+            false,
+            false);
+    ColumnMapping convertedInt =
+        new ColumnMapping(
+            "code",
+            "code",
+            JavaKind.WRAPPER,
+            Integer.class.getName(),
+            false,
+            true,
+            null,
+            false,
+            null,
+            true,
+            false);
+
+    assertThat(rg006.appliesTo(shortCol, RuleContext.defaults())).isTrue();
+    assertThat(rg006.appliesTo(stringCol, RuleContext.defaults())).isFalse();
+    assertThat(rg006.appliesTo(convertedInt, RuleContext.defaults())).isFalse();
+    assertThat(
+            rg006.checkTypeCompatibility(
+                shortCol, new ColumnMetadata("retries", "character varying", "varchar")))
+        .contains("non-numeric");
+    assertThat(
+            rg006.checkTypeCompatibility(shortCol, new ColumnMetadata("retries", "bigint", "int8")))
+        .isNull();
+
+    Probe probe =
+        rg006.buildProbe(
+            sampleEntity, shortCol, "public", "samples", "retries", RuleContext.defaults());
+    assertThat(probe.countSql())
+        .isEqualTo(
+            "SELECT COUNT(*) FROM \"public\".\"samples\" "
+                + "WHERE \"retries\" IS NOT NULL AND (\"retries\" < ? OR \"retries\" > ?)");
+    assertThat(probe.predicateParams())
+        .containsExactly(
+            SqlParam.ofBigDecimal(java.math.BigDecimal.valueOf(Short.MIN_VALUE)),
+            SqlParam.ofBigDecimal(java.math.BigDecimal.valueOf(Short.MAX_VALUE)));
+  }
+
+  @Test
+  void rg007BuildsUuidRegexProbeAndChecksNumericMismatch() {
+    Rule rg007 = new InvalidUuidRule();
+    assertThat(rg007.id()).isEqualTo("RG007");
+    assertThat(rg007.severity()).isEqualTo(Severity.ERROR);
+
+    ColumnMapping uuidCol =
+        new ColumnMapping(
+            "externalId",
+            "external_id",
+            JavaKind.OTHER,
+            java.util.UUID.class.getName(),
+            false,
+            true,
+            null,
+            false,
+            null,
+            false,
+            false);
+
+    assertThat(rg007.appliesTo(uuidCol, RuleContext.defaults())).isTrue();
+    assertThat(
+            rg007.checkTypeCompatibility(
+                uuidCol, new ColumnMetadata("external_id", "integer", "int4")))
+        .contains("numeric");
+    assertThat(
+            rg007.checkTypeCompatibility(
+                uuidCol, new ColumnMetadata("external_id", "character varying", "varchar")))
+        .isNull();
+
+    Probe probe =
+        rg007.buildProbe(
+            sampleEntity, uuidCol, "public", "samples", "external_id", RuleContext.defaults());
+    assertThat(probe.countSql())
+        .isEqualTo(
+            "SELECT COUNT(*) FROM \"public\".\"samples\" "
+                + "WHERE \"external_id\" IS NOT NULL AND \"external_id\"::text !~* ?");
+    assertThat(probe.predicateParams())
+        .containsExactly(SqlParam.ofString(InvalidUuidRule.CANONICAL_UUID_REGEX));
+  }
+
+  @Test
+  void rulesRegistryContainsAllSevenRulesAndResolvesIds() {
     assertThat(Rules.all())
         .extracting(Rule::id)
-        .containsExactly("RG001", "RG002", "RG003", "RG004", "RG005");
-    assertThat(Rules.byIds(List.of("rg001", "RG004", "RG005")))
+        .containsExactly("RG001", "RG002", "RG003", "RG004", "RG005", "RG006", "RG007");
+    assertThat(Rules.byIds(List.of("rg001", "RG006", "RG007")))
         .extracting(Rule::id)
-        .containsExactly("RG001", "RG004", "RG005");
+        .containsExactly("RG001", "RG006", "RG007");
     assertThatThrownBy(() -> Rules.byIds(List.of("RG999")))
         .isInstanceOf(IllegalArgumentException.class);
   }
