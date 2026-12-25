@@ -9,7 +9,7 @@ A read-only scanner that checks the **real rows in your PostgreSQL, MySQL, or Ma
 
 ![rowguard-jpa HTML report](docs/assets/report-screenshot.png)
 
-> *Demo GIF placeholder: `docs/assets/demo.gif` (run `./run-demo.sh` locally to inspect the interactive single-file HTML report).*
+![rowguard-jpa interactive HTML report demo](docs/assets/demo.gif)
 
 ## Why this exists
 
