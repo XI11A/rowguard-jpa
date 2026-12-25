@@ -27,9 +27,13 @@ class RowGuardCliTest {
         .contains("RG005")
         .contains("RG006")
         .contains("RG007")
+        .contains("RG008")
+        .contains("RG009")
         .contains("UNKNOWN_ENUM_STRING")
         .contains("NUMERIC_OVERFLOW")
-        .contains("INVALID_UUID");
+        .contains("INVALID_UUID")
+        .contains("INVALID_TEMPORAL_FORMAT")
+        .contains("INVALID_JSON_SHAPE");
   }
 
   @Test
@@ -39,7 +43,10 @@ class RowGuardCliTest {
             ? Path.of("..").toAbsolutePath().normalize()
             : Path.of(".").toAbsolutePath().normalize();
 
-    for (String id : new String[] {"rg001", "RG002", "RG003", "RG004", "RG005", "RG006", "RG007"}) {
+    for (String id :
+        new String[] {
+          "rg001", "RG002", "RG003", "RG004", "RG005", "RG006", "RG007", "RG008", "RG009"
+        }) {
       RunResult run = runCli(Map.of(), "explain", id);
       assertThat(run.exitCode()).isZero();
       String canonicalId = id.toUpperCase();

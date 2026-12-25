@@ -18,6 +18,7 @@ import java.util.Objects;
  * @param hasConverter {@code true} when a custom JPA {@code AttributeConverter} applies
  * @param partOfSubclassInSingleTable {@code true} if declared on a subclass in a {@code
  *     SINGLE_TABLE} hierarchy
+ * @param jsonShape expected JSON shape when mapped as JSON, otherwise {@link JsonShape#NONE}
  */
 public record ColumnMapping(
     String attributePath,
@@ -30,9 +31,10 @@ public record ColumnMapping(
     boolean lengthExplicit,
     EnumMapping enumMapping,
     boolean hasConverter,
-    boolean partOfSubclassInSingleTable) {
+    boolean partOfSubclassInSingleTable,
+    JsonShape jsonShape) {
 
-  /** Validates required fields and length invariants of a column mapping. */
+  /** Validates required fields and length/JSON invariants of a column mapping. */
   public ColumnMapping {
     Objects.requireNonNull(attributePath, "attributePath must not be null");
     Objects.requireNonNull(column, "column must not be null");
@@ -41,5 +43,34 @@ public record ColumnMapping(
     if (!lengthExplicit) {
       declaredLength = null;
     }
+    jsonShape = jsonShape == null ? JsonShape.NONE : jsonShape;
+  }
+
+  /** Backward-compatible constructor defaulting {@code jsonShape} to {@link JsonShape#NONE}. */
+  public ColumnMapping(
+      String attributePath,
+      String column,
+      JavaKind javaKind,
+      String javaType,
+      boolean javaPrimitive,
+      boolean declaredNullable,
+      Integer declaredLength,
+      boolean lengthExplicit,
+      EnumMapping enumMapping,
+      boolean hasConverter,
+      boolean partOfSubclassInSingleTable) {
+    this(
+        attributePath,
+        column,
+        javaKind,
+        javaType,
+        javaPrimitive,
+        declaredNullable,
+        declaredLength,
+        lengthExplicit,
+        enumMapping,
+        hasConverter,
+        partOfSubclassInSingleTable,
+        JsonShape.NONE);
   }
 }
