@@ -13,6 +13,7 @@ import io.github.xi11a.rowguard.model.EnumMapping;
 import io.github.xi11a.rowguard.model.EnumStyle;
 import io.github.xi11a.rowguard.model.InheritanceKind;
 import io.github.xi11a.rowguard.model.JavaKind;
+import io.github.xi11a.rowguard.model.JsonShape;
 import jakarta.persistence.AttributeOverride;
 import jakarta.persistence.AttributeOverrides;
 import jakarta.persistence.Basic;
@@ -459,6 +460,8 @@ public final class HibernateMappingExtractor implements MappingExtractor {
       enumMapping = extractEnumMapping(bv, resolution, rawType, member);
     }
 
+    JsonShape jsonShape = resolveJsonShape(bv, resolution, rawType, member);
+
     return new ColumnMapping(
         attrPath,
         column.getName(),
@@ -470,7 +473,49 @@ public final class HibernateMappingExtractor implements MappingExtractor {
         lengthExplicit,
         enumMapping,
         hasConverter,
-        partOfSubclassInSingleTable);
+        partOfSubclassInSingleTable,
+        jsonShape);
+  }
+
+  private static JsonShape resolveJsonShape(
+      BasicValue bv,
+      BasicValue.Resolution<?> resolution,
+      Class<?> rawType,
+      AnnotatedElement member) {
+    boolean isJson = false;
+    if (member != null) {
+      JdbcTypeCode jdbcTypeCode = member.getAnnotation(JdbcTypeCode.class);
+      if (jdbcTypeCode != null && jdbcTypeCode.value() == SqlTypes.JSON) {
+        isJson = true;
+      }
+    }
+    if (!isJson
+        && bv.getExplicitJdbcTypeCode() != null
+        && bv.getExplicitJdbcTypeCode() == SqlTypes.JSON) {
+      isJson = true;
+    }
+    if (!isJson
+        && resolution != null
+        && resolution.getJdbcType() != null
+        && resolution.getJdbcType().getDefaultSqlTypeCode() == SqlTypes.JSON) {
+      isJson = true;
+    }
+    if (!isJson && rawType != null && rawType.getName().endsWith(".JsonNode")) {
+      isJson = true;
+    }
+    if (!isJson) {
+      return JsonShape.NONE;
+    }
+    if (rawType == null
+        || String.class.equals(rawType)
+        || Object.class.equals(rawType)
+        || rawType.getName().endsWith(".JsonNode")) {
+      return JsonShape.ANY;
+    }
+    if (Collection.class.isAssignableFrom(rawType) || rawType.isArray()) {
+      return JsonShape.ARRAY;
+    }
+    return JsonShape.OBJECT;
   }
 
   private static ExplicitLength resolveExplicitStringLength(

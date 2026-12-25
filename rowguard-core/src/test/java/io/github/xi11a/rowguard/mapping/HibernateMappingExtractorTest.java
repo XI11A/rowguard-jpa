@@ -14,6 +14,7 @@ import io.github.xi11a.rowguard.mapping.fixtures.MappingFixtures.CustomerWithEmb
 import io.github.xi11a.rowguard.mapping.fixtures.MappingFixtures.EmbeddedIdEntity;
 import io.github.xi11a.rowguard.mapping.fixtures.MappingFixtures.EnumAndPrimitiveEntity;
 import io.github.xi11a.rowguard.mapping.fixtures.MappingFixtures.IdClassEntity;
+import io.github.xi11a.rowguard.mapping.fixtures.MappingFixtures.JsonEntity;
 import io.github.xi11a.rowguard.mapping.fixtures.MappingFixtures.ParentEntity;
 import io.github.xi11a.rowguard.mapping.fixtures.MappingFixtures.ParentProfile;
 import io.github.xi11a.rowguard.mapping.fixtures.MappingFixtures.SavingsAccount;
@@ -26,6 +27,7 @@ import io.github.xi11a.rowguard.model.EntityMapping;
 import io.github.xi11a.rowguard.model.EnumStyle;
 import io.github.xi11a.rowguard.model.InheritanceKind;
 import io.github.xi11a.rowguard.model.JavaKind;
+import io.github.xi11a.rowguard.model.JsonShape;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -288,6 +290,18 @@ class HibernateMappingExtractorTest {
             new MappingExtractionOptions(NamingStrategyOption.jpa(), "public", Map.of()));
     EntityMapping jpaEntity = jpa.entities().get(0);
     assertThat(byPath(jpaEntity).get("primitiveCount").column()).isEqualTo("primitiveCount");
+  }
+
+  @Test
+  void extractsJsonShapeFromJdbcTypeCodeJsonFields() {
+    ExtractionResult result = extractor.extract(List.of(JsonEntity.class));
+    assertThat(result.entities()).hasSize(1);
+    Map<String, ColumnMapping> cols = byPath(result.entities().get(0));
+
+    assertThat(cols.get("objectPayload").jsonShape()).isEqualTo(JsonShape.OBJECT);
+    assertThat(cols.get("arrayTags").jsonShape()).isEqualTo(JsonShape.ARRAY);
+    assertThat(cols.get("rawJson").jsonShape()).isEqualTo(JsonShape.ANY);
+    assertThat(cols.get("plainText").jsonShape()).isEqualTo(JsonShape.NONE);
   }
 
   @Test

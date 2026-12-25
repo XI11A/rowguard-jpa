@@ -104,6 +104,8 @@ RowGuardAssertions.assertNoBadRows(entityManagerFactory, dataSource);
 | `RG005` | `STRING_EXCEEDS_LENGTH` | `WARNING` | String longer than explicit `@Column(length = ...)` (or `255` with `--assume-default-length`) | [RG005](docs/rules/RG005.md) |
 | `RG006` | `NUMERIC_OVERFLOW` | `ERROR` | Numeric value outside the mapped Java numeric type range (`byte`/`short`/`int`/`long`/`float`) | [RG006](docs/rules/RG006.md) |
 | `RG007` | `INVALID_UUID` | `ERROR` | Non-null text value not matching canonical UUID format on a `java.util.UUID` field | [RG007](docs/rules/RG007.md) |
+| `RG008` | `INVALID_TEMPORAL_FORMAT` | `ERROR` | Non-null value unparseable as the mapped Java date/time type | [RG008](docs/rules/RG008.md) |
+| `RG009` | `INVALID_JSON_SHAPE` | `ERROR` | Malformed JSON or mismatched top-level JSON structure (`object` vs `array`) on `@JdbcTypeCode(SqlTypes.JSON)` | [RG009](docs/rules/RG009.md) |
 
 ## Safety
 

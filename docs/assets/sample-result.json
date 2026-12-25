@@ -9,7 +9,7 @@
     "schema" : "public",
     "entitiesScanned" : 3,
     "columnsScanned" : 15,
-    "rulesEnabled" : [ "RG001", "RG002", "RG003", "RG004", "RG005", "RG006", "RG007" ],
+    "rulesEnabled" : [ "RG001", "RG002", "RG003", "RG004", "RG005", "RG006", "RG007", "RG008", "RG009" ],
     "valuesRedacted" : false
   },
   "summaries" : [ {

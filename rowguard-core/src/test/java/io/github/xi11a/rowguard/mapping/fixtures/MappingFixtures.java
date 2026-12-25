@@ -29,6 +29,7 @@ import jakarta.persistence.Transient;
 import java.io.Serializable;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import org.hibernate.annotations.Formula;
 import org.hibernate.annotations.JdbcTypeCode;
@@ -333,5 +334,22 @@ public final class MappingFixtures {
     private CustomTag autoConvertedTag;
 
     private String plainField;
+  }
+
+  @Entity
+  @Table(name = "json_samples")
+  public static class JsonEntity {
+    @Id private Long id;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    private Map<String, Object> objectPayload;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    private List<String> arrayTags;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    private String rawJson;
+
+    private String plainText;
   }
 }

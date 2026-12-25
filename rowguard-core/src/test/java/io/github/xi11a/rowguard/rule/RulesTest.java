@@ -9,6 +9,7 @@ import io.github.xi11a.rowguard.model.EnumMapping;
 import io.github.xi11a.rowguard.model.EnumStyle;
 import io.github.xi11a.rowguard.model.InheritanceKind;
 import io.github.xi11a.rowguard.model.JavaKind;
+import io.github.xi11a.rowguard.model.JsonShape;
 import io.github.xi11a.rowguard.model.Severity;
 import io.github.xi11a.rowguard.sql.SchemaIntrospector.ColumnMetadata;
 import java.util.List;
@@ -402,13 +403,143 @@ class RulesTest {
   }
 
   @Test
-  void rulesRegistryContainsAllSevenRulesAndResolvesIds() {
+  void rg008BuildsTemporalValidityProbeAndRejectsNumericColumns() {
+    Rule rg008 = new InvalidTemporalFormatRule();
+    assertThat(rg008.id()).isEqualTo("RG008");
+    assertThat(rg008.severity()).isEqualTo(Severity.ERROR);
+
+    ColumnMapping localDateCol =
+        new ColumnMapping(
+            "scheduledOn",
+            "scheduled_on",
+            JavaKind.OTHER,
+            java.time.LocalDate.class.getName(),
+            false,
+            true,
+            null,
+            false,
+            null,
+            false,
+            false);
+
+    assertThat(rg008.appliesTo(localDateCol, RuleContext.defaults())).isTrue();
+    assertThat(
+            rg008.checkTypeCompatibility(
+                localDateCol, new ColumnMetadata("scheduled_on", "bigint", "int8")))
+        .contains("numeric");
+    assertThat(
+            rg008.checkTypeCompatibility(
+                localDateCol, new ColumnMetadata("scheduled_on", "character varying", "varchar")))
+        .isNull();
+
+    Probe probe =
+        rg008.buildProbe(
+            sampleEntity,
+            localDateCol,
+            "public",
+            "samples",
+            "scheduled_on",
+            RuleContext.defaults());
+    assertThat(probe.countSql())
+        .isEqualTo(
+            "SELECT COUNT(*) FROM \"public\".\"samples\" "
+                + "WHERE \"scheduled_on\" IS NOT NULL AND NOT pg_input_is_valid(\"scheduled_on\"::text, ?)");
+    assertThat(probe.predicateParams()).containsExactly(SqlParam.ofString("date"));
+  }
+
+  @Test
+  void rg009BuildsSafeJsonSyntaxAndShapeProbes() {
+    Rule rg009 = new InvalidJsonShapeRule();
+    assertThat(rg009.id()).isEqualTo("RG009");
+    assertThat(rg009.severity()).isEqualTo(Severity.ERROR);
+
+    ColumnMapping anyJsonCol =
+        new ColumnMapping(
+            "rawJson",
+            "raw_json",
+            JavaKind.STRING,
+            String.class.getName(),
+            false,
+            true,
+            null,
+            false,
+            null,
+            false,
+            false,
+            JsonShape.ANY);
+    ColumnMapping objectJsonCol =
+        new ColumnMapping(
+            "payload",
+            "payload",
+            JavaKind.OTHER,
+            java.util.Map.class.getName(),
+            false,
+            true,
+            null,
+            false,
+            null,
+            false,
+            false,
+            JsonShape.OBJECT);
+    ColumnMapping arrayJsonCol =
+        new ColumnMapping(
+            "tags",
+            "tags",
+            JavaKind.OTHER,
+            List.class.getName(),
+            false,
+            true,
+            null,
+            false,
+            null,
+            false,
+            false,
+            JsonShape.ARRAY);
+
+    assertThat(rg009.appliesTo(anyJsonCol, RuleContext.defaults())).isTrue();
+    assertThat(rg009.appliesTo(objectJsonCol, RuleContext.defaults())).isTrue();
+    assertThat(rg009.appliesTo(arrayJsonCol, RuleContext.defaults())).isTrue();
+    assertThat(
+            rg009.checkTypeCompatibility(
+                objectJsonCol, new ColumnMetadata("payload", "integer", "int4")))
+        .contains("numeric");
+
+    Probe anyProbe =
+        rg009.buildProbe(
+            sampleEntity, anyJsonCol, "public", "samples", "raw_json", RuleContext.defaults());
+    assertThat(anyProbe.countSql())
+        .isEqualTo(
+            "SELECT COUNT(*) FROM \"public\".\"samples\" "
+                + "WHERE \"raw_json\" IS NOT NULL AND NOT pg_input_is_valid(\"raw_json\"::text, ?)");
+    assertThat(anyProbe.predicateParams()).containsExactly(SqlParam.ofString("jsonb"));
+
+    Probe objProbe =
+        rg009.buildProbe(
+            sampleEntity, objectJsonCol, "public", "samples", "payload", RuleContext.defaults());
+    assertThat(objProbe.countSql())
+        .isEqualTo(
+            "SELECT COUNT(*) FROM \"public\".\"samples\" "
+                + "WHERE \"payload\" IS NOT NULL AND CASE WHEN pg_input_is_valid(\"payload\"::text, ?) "
+                + "THEN jsonb_typeof(\"payload\"::jsonb) <> ? ELSE true END");
+    assertThat(objProbe.predicateParams())
+        .containsExactly(SqlParam.ofString("jsonb"), SqlParam.ofString("object"));
+
+    Probe arrProbe =
+        rg009.buildProbe(
+            sampleEntity, arrayJsonCol, "public", "samples", "tags", RuleContext.defaults());
+    assertThat(arrProbe.predicateParams())
+        .containsExactly(SqlParam.ofString("jsonb"), SqlParam.ofString("array"));
+  }
+
+  @Test
+  void rulesRegistryContainsAllNineRulesAndResolvesIds() {
     assertThat(Rules.all())
         .extracting(Rule::id)
-        .containsExactly("RG001", "RG002", "RG003", "RG004", "RG005", "RG006", "RG007");
-    assertThat(Rules.byIds(List.of("rg001", "RG006", "RG007")))
+        .containsExactly(
+            "RG001", "RG002", "RG003", "RG004", "RG005", "RG006", "RG007", "RG008", "RG009");
+    assertThat(Rules.byIds(List.of("rg001", "RG008", "RG009")))
         .extracting(Rule::id)
-        .containsExactly("RG001", "RG006", "RG007");
+        .containsExactly("RG001", "RG008", "RG009");
     assertThatThrownBy(() -> Rules.byIds(List.of("RG999")))
         .isInstanceOf(IllegalArgumentException.class);
   }

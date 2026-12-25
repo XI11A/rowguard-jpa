@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- M10 temporal & JSON column shape rules: `JsonShape` (`NONE`, `ANY`, `OBJECT`, `ARRAY`) extraction in `HibernateMappingExtractor`, `RG008` (`INVALID_TEMPORAL_FORMAT` using PostgreSQL 16 `pg_input_is_valid`), `RG009` (`INVALID_JSON_SHAPE` validating JSON syntax and `object`/`array` shape), `docs/rules/RG008.md`–`RG009.md` synced with `rowguard explain`, unit tests, and Testcontainers `TemporalAndJsonRulesIT`.
+
 ## [0.3.0] - 2026-12-25
 
 ### Added

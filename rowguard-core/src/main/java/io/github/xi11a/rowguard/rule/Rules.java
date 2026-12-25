@@ -17,7 +17,9 @@ public final class Rules {
           new NullInNonNullableRule(),
           new StringExceedsLengthRule(),
           new NumericOverflowRule(),
-          new InvalidUuidRule());
+          new InvalidUuidRule(),
+          new InvalidTemporalFormatRule(),
+          new InvalidJsonShapeRule());
 
   private static final Map<String, Rule> BY_ID;
 
@@ -31,7 +33,7 @@ public final class Rules {
 
   private Rules() {}
 
-  /** Returns all built-in rules in canonical order ({@code RG001}–{@code RG007}). */
+  /** Returns all built-in rules in canonical order ({@code RG001}–{@code RG009}). */
   public static List<Rule> all() {
     return ALL;
   }
