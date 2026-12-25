@@ -25,29 +25,69 @@ import org.junit.jupiter.api.Test;
 class DialectTest {
 
   @Test
-  void registryResolvesPostgresAndRejectsUnimplementedDialectsClearly() throws SQLException {
+  void registryResolvesPostgresMySqlMariaDbAndRejectsUnknownDialects() throws SQLException {
     assertThat(DialectRegistry.forDatabaseProductName("PostgreSQL"))
         .isSameAs(PostgresDialect.INSTANCE);
+    assertThat(DialectRegistry.forDatabaseProductName("MySQL")).isSameAs(MySqlDialect.INSTANCE);
+    assertThat(DialectRegistry.forDatabaseProductName("MariaDB")).isSameAs(MariaDbDialect.INSTANCE);
     assertThat(DialectRegistry.forDatabaseProductName(null)).isSameAs(PostgresDialect.INSTANCE);
+
     assertThat(DialectRegistry.forJdbcUrl("jdbc:postgresql://localhost:5432/app"))
         .isSameAs(PostgresDialect.INSTANCE);
+    assertThat(DialectRegistry.forJdbcUrl("jdbc:mysql://localhost:3306/app"))
+        .isSameAs(MySqlDialect.INSTANCE);
+    assertThat(DialectRegistry.forJdbcUrl("jdbc:mariadb://localhost:3306/app"))
+        .isSameAs(MariaDbDialect.INSTANCE);
+
     assertThat(DialectRegistry.forId(DialectId.POSTGRESQL)).isSameAs(PostgresDialect.INSTANCE);
+    assertThat(DialectRegistry.forId(DialectId.MYSQL)).isSameAs(MySqlDialect.INSTANCE);
+    assertThat(DialectRegistry.forId(DialectId.MARIADB)).isSameAs(MariaDbDialect.INSTANCE);
 
-    assertThatThrownBy(() -> DialectRegistry.forJdbcUrl("jdbc:mysql://localhost:3306/app"))
-        .isInstanceOf(UnsupportedOperationException.class)
-        .hasMessageContaining("MySQL");
-    assertThatThrownBy(() -> DialectRegistry.forJdbcUrl("jdbc:mariadb://localhost:3306/app"))
-        .isInstanceOf(UnsupportedOperationException.class)
-        .hasMessageContaining("MariaDB");
-    assertThatThrownBy(() -> DialectRegistry.forDatabaseProductName("MySQL"))
+    assertThatThrownBy(() -> DialectRegistry.forJdbcUrl("jdbc:oracle:thin:@localhost:1521:xe"))
         .isInstanceOf(UnsupportedOperationException.class);
-    assertThatThrownBy(() -> DialectRegistry.forDatabaseProductName("MariaDB"))
-        .isInstanceOf(UnsupportedOperationException.class);
-    assertThatThrownBy(() -> DialectRegistry.forId(DialectId.MYSQL))
+    assertThatThrownBy(() -> DialectRegistry.forDatabaseProductName("Oracle"))
         .isInstanceOf(UnsupportedOperationException.class);
 
-    Connection pgConn = proxyConnectionWithProduct("PostgreSQL");
-    assertThat(DialectRegistry.forConnection(pgConn)).isSameAs(PostgresDialect.INSTANCE);
+    assertThat(DialectRegistry.forConnection(proxyConnectionWithProduct("PostgreSQL")))
+        .isSameAs(PostgresDialect.INSTANCE);
+    assertThat(DialectRegistry.forConnection(proxyConnectionWithProduct("MySQL")))
+        .isSameAs(MySqlDialect.INSTANCE);
+    assertThat(DialectRegistry.forConnection(proxyConnectionWithProduct("MariaDB")))
+        .isSameAs(MariaDbDialect.INSTANCE);
+  }
+
+  @Test
+  void mySqlAndMariaDbDialectsQuoteAndBuildPredicates() {
+    for (DbDialect d : List.of(MySqlDialect.INSTANCE, MariaDbDialect.INSTANCE)) {
+      assertThat(d.quoteIdentifier("emp`name")).isEqualTo("`emp``name`");
+      assertThat(d.qualifiedTable("app_db", "employees")).isEqualTo("`app_db`.`employees`");
+      assertThat(d.informationSchemaColumnsQuery()).contains("COLUMN_TYPE AS udt_name");
+      assertThat(d.isNumericType(new ColumnMetadata("cnt", "bigint", "bigint"))).isTrue();
+      assertThat(d.isTextType(new ColumnMetadata("code", "varchar", "varchar(32)"))).isTrue();
+      assertThat(d.isTemporalWatermarkType(new ColumnMetadata("ts", "datetime", "datetime")))
+          .isTrue();
+
+      SqlFragment enumPred =
+          d.unknownEnumStringPredicate(
+              "`status`",
+              null,
+              new EnumMapping(EnumStyle.STRING, List.of("ACTIVE", "INACTIVE"), false));
+      assertThat(enumPred.sql()).contains("COLLATE utf8mb4_bin NOT IN (?, ?)");
+      assertThat(enumPred.params()).hasSize(2);
+
+      SqlFragment uuidPred = d.invalidUuidPredicate("`ext_id`", "ignored");
+      assertThat(uuidPred.sql())
+          .isEqualTo("`ext_id` IS NOT NULL AND NOT (CAST(`ext_id` AS CHAR) REGEXP ?)");
+
+      SqlFragment jsonPred = d.invalidJsonShapePredicate("`payload`", JsonShape.ARRAY);
+      assertThat(jsonPred.sql())
+          .contains("JSON_VALID(`payload`) = 1")
+          .contains("JSON_TYPE(`payload`) <> ?");
+    }
+    assertThat(MySqlDialect.INSTANCE.hibernateDialectClassName())
+        .isEqualTo("org.hibernate.dialect.MySQLDialect");
+    assertThat(MariaDbDialect.INSTANCE.hibernateDialectClassName())
+        .isEqualTo("org.hibernate.dialect.MariaDBDialect");
   }
 
   @Test

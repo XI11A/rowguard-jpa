@@ -42,16 +42,10 @@ public final class DialectRegistry {
       return PostgresDialect.INSTANCE;
     }
     if (lower.contains("mariadb")) {
-      throw new UnsupportedOperationException(
-          "MariaDB dialect support is planned for rowguard-jpa v2.0 (detected: "
-              + productName
-              + ").");
+      return MariaDbDialect.INSTANCE;
     }
     if (lower.contains("mysql")) {
-      throw new UnsupportedOperationException(
-          "MySQL dialect support is planned for rowguard-jpa v2.0 (detected: "
-              + productName
-              + ").");
+      return MySqlDialect.INSTANCE;
     }
     throw new UnsupportedOperationException("Unsupported database product: " + productName);
   }
@@ -71,15 +65,13 @@ public final class DialectRegistry {
       return PostgresDialect.INSTANCE;
     }
     if (lower.startsWith("jdbc:mariadb:")) {
-      throw new UnsupportedOperationException(
-          "MariaDB dialect support is planned for rowguard-jpa v2.0.");
+      return MariaDbDialect.INSTANCE;
     }
     if (lower.startsWith("jdbc:mysql:")) {
-      throw new UnsupportedOperationException(
-          "MySQL dialect support is planned for rowguard-jpa v2.0.");
+      return MySqlDialect.INSTANCE;
     }
     throw new UnsupportedOperationException(
-        "Unsupported JDBC URL dialect (expected jdbc:postgresql:...).");
+        "Unsupported JDBC URL dialect (expected jdbc:postgresql:, jdbc:mysql:, or jdbc:mariadb:).");
   }
 
   /**
@@ -92,12 +84,8 @@ public final class DialectRegistry {
     Objects.requireNonNull(id, "id must not be null");
     return switch (id) {
       case POSTGRESQL -> PostgresDialect.INSTANCE;
-      case MYSQL ->
-          throw new UnsupportedOperationException(
-              "MySQL dialect support is planned for rowguard-jpa v2.0.");
-      case MARIADB ->
-          throw new UnsupportedOperationException(
-              "MariaDB dialect support is planned for rowguard-jpa v2.0.");
+      case MYSQL -> MySqlDialect.INSTANCE;
+      case MARIADB -> MariaDbDialect.INSTANCE;
     };
   }
 }

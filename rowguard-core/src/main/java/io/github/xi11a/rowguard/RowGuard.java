@@ -56,7 +56,7 @@ public final class RowGuard {
     this.scanPaths = List.copyOf(builder.scanPaths);
     this.extraClasspath = List.copyOf(builder.extraClasspath);
     this.dataSource = Objects.requireNonNull(builder.dataSource, "dataSource must not be null");
-    this.schema = builder.schema == null || builder.schema.isBlank() ? "public" : builder.schema;
+    this.schema = builder.schema == null || builder.schema.isBlank() ? null : builder.schema.trim();
     this.namingStrategy =
         builder.namingStrategy == null ? NamingStrategyOption.spring() : builder.namingStrategy;
     this.hibernateProperties = Map.copyOf(builder.hibernateProperties);
@@ -221,7 +221,7 @@ public final class RowGuard {
   private static String resolveToolVersion() {
     Package pkg = RowGuard.class.getPackage();
     String impl = pkg == null ? null : pkg.getImplementationVersion();
-    return impl == null || impl.isBlank() ? "1.0.0" : impl;
+    return impl == null || impl.isBlank() ? "2.0.0-SNAPSHOT" : impl;
   }
 
   /** Runtime exception thrown when entity loading or database scanning fails. */
@@ -244,7 +244,7 @@ public final class RowGuard {
     private final List<String> excludeTables = new ArrayList<>();
     private final List<String> excludeColumns = new ArrayList<>();
     private DataSource dataSource;
-    private String schema = "public";
+    private String schema;
     private NamingStrategyOption namingStrategy = NamingStrategyOption.spring();
     private List<Rule> rules;
     private boolean includeOptInRules = false;

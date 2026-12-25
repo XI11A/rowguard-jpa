@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- M17 MySQL 8.x & MariaDB 11.x core support: `MySqlDialect` and `MariaDbDialect` (`AbstractMySqlFamilyDialect`), `DialectRegistry` multi-DB routing (`jdbc:mysql:`, `jdbc:mariadb:`), `SqlGuard` & `Probe` backtick identifier handling, catalog auto-resolution, pinned `mysql-connector-j` `26.10.0` & `mariadb-java-client` `4.0.0`, and Testcontainers MySQL 8.4 + MariaDB 11.4 integration suite (`RG001`–`RG010` + `--changed-since`).
+
 ## [1.0.0] - 2026-12-25
 
 ### Added
