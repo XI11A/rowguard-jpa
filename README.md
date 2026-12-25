@@ -93,6 +93,23 @@ And in JUnit 5 tests via `rowguard-junit`:
 RowGuardAssertions.assertNoBadRows(entityManagerFactory, dataSource);
 ```
 
+Or in Maven `verify` via `rowguard-maven-plugin`:
+
+```xml
+<plugin>
+  <groupId>io.github.xi11a</groupId>
+  <artifactId>rowguard-maven-plugin</artifactId>
+  <version>0.7.0</version>
+  <configuration>
+    <jdbcUrl>${env.ROWGUARD_JDBC_URL}</jdbcUrl>
+    <user>rowguard_ro</user>
+    <passwordEnv>ROWGUARD_DB_PASSWORD</passwordEnv>
+    <redactValues>true</redactValues>
+  </configuration>
+  <executions><execution><goals><goal>scan</goal></goals></execution></executions>
+</plugin>
+```
+
 ## Rules
 
 | ID | Name | Severity | Bad row condition | Docs |
