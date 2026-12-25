@@ -39,6 +39,12 @@ public final class SchemaIntrospector {
   private static final Set<String> NUMERIC_UDT_NAMES =
       Set.of("int2", "int4", "int8", "numeric", "float4", "float8");
 
+  private static final Set<String> TEMPORAL_WATERMARK_DATA_TYPES =
+      Set.of("timestamp without time zone", "timestamp with time zone", "date");
+
+  private static final Set<String> TEMPORAL_WATERMARK_UDT_NAMES =
+      Set.of("timestamp", "timestamptz", "date");
+
   /**
    * Metadata for a single column discovered in {@code information_schema.columns}.
    *
@@ -58,6 +64,17 @@ public final class SchemaIntrospector {
     /** Returns {@code true} if the PostgreSQL column is a user-defined (e.g. native enum) type. */
     public boolean isUserDefined() {
       return "user-defined".equalsIgnoreCase(dataType);
+    }
+
+    /**
+     * Returns {@code true} if the PostgreSQL column type is a date or timestamp suitable for {@code
+     * --changed-since} watermark filtering.
+     */
+    public boolean isTemporalWatermark() {
+      String dt = dataType == null ? "" : dataType.toLowerCase(Locale.ROOT);
+      String udt = udtName == null ? "" : udtName.toLowerCase(Locale.ROOT);
+      return TEMPORAL_WATERMARK_DATA_TYPES.contains(dt)
+          || TEMPORAL_WATERMARK_UDT_NAMES.contains(udt);
     }
   }
 

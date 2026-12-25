@@ -111,6 +111,42 @@ class RowGuardCliTest {
             "missingEquals");
     assertThat(badProp.exitCode()).isEqualTo(2);
     assertThat(badProp.err()).contains("--hibernate-property").doesNotContain("secret");
+
+    RunResult badSince =
+        runCli(
+            Map.of("DB_PW", "secret"),
+            "scan",
+            "--classes",
+            tempDir.toString(),
+            "--jdbc-url",
+            "jdbc:postgresql://localhost:5432/db",
+            "--user",
+            "u",
+            "--password-env",
+            "DB_PW",
+            "--changed-since",
+            "not-an-instant",
+            "--watermark-column",
+            "updated_at");
+    assertThat(badSince.exitCode()).isEqualTo(2);
+    assertThat(badSince.err()).contains("--changed-since").doesNotContain("secret");
+
+    RunResult missingWatermark =
+        runCli(
+            Map.of("DB_PW", "secret"),
+            "scan",
+            "--classes",
+            tempDir.toString(),
+            "--jdbc-url",
+            "jdbc:postgresql://localhost:5432/db",
+            "--user",
+            "u",
+            "--password-env",
+            "DB_PW",
+            "--changed-since",
+            "2026-12-01T00:00:00Z");
+    assertThat(missingWatermark.exitCode()).isEqualTo(2);
+    assertThat(missingWatermark.err()).contains("--watermark-column").doesNotContain("secret");
   }
 
   @Test

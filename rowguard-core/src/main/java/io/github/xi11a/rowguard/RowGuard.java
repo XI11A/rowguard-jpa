@@ -1,5 +1,6 @@
 package io.github.xi11a.rowguard;
 
+import io.github.xi11a.rowguard.engine.IncrementalConfig;
 import io.github.xi11a.rowguard.engine.RuleEngine;
 import io.github.xi11a.rowguard.mapping.EntityScanner;
 import io.github.xi11a.rowguard.mapping.ExtractionResult;
@@ -17,6 +18,7 @@ import java.nio.file.FileSystems;
 import java.nio.file.Path;
 import java.nio.file.PathMatcher;
 import java.sql.SQLException;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
@@ -45,6 +47,7 @@ public final class RowGuard {
   private final int statementTimeoutSeconds;
   private final boolean assumeDefaultLength;
   private final boolean redactValues;
+  private final IncrementalConfig incrementalConfig;
   private final MappingExtractor mappingExtractor;
   private final RuleEngine ruleEngine;
 
@@ -64,6 +67,15 @@ public final class RowGuard {
     this.statementTimeoutSeconds = builder.statementTimeoutSeconds;
     this.assumeDefaultLength = builder.assumeDefaultLength;
     this.redactValues = builder.redactValues;
+    this.incrementalConfig =
+        new IncrementalConfig(
+            builder.changedSince, builder.watermarkColumn, builder.tableWatermarkColumns);
+    if (this.incrementalConfig.enabled()
+        && this.incrementalConfig.defaultWatermarkColumn() == null
+        && this.incrementalConfig.tableWatermarkColumns().isEmpty()) {
+      throw new IllegalStateException(
+          "watermarkColumn must be configured when changedSince is set");
+    }
     this.mappingExtractor =
         builder.mappingExtractor == null
             ? new HibernateMappingExtractor()
@@ -115,7 +127,8 @@ public final class RowGuard {
           rules,
           context,
           statementTimeoutSeconds,
-          resolveToolVersion());
+          resolveToolVersion(),
+          incrementalConfig);
     } catch (SQLException e) {
       throw new ScanException("Database scan failed: " + e.getMessage(), e);
     }
@@ -163,7 +176,7 @@ public final class RowGuard {
   private static String resolveToolVersion() {
     Package pkg = RowGuard.class.getPackage();
     String impl = pkg == null ? null : pkg.getImplementationVersion();
-    return impl == null || impl.isBlank() ? "0.5.0" : impl;
+    return impl == null || impl.isBlank() ? "0.6.0-SNAPSHOT" : impl;
   }
 
   /** Runtime exception thrown when entity loading or database scanning fails. */
@@ -193,6 +206,9 @@ public final class RowGuard {
     private int statementTimeoutSeconds = 30;
     private boolean assumeDefaultLength = false;
     private boolean redactValues = false;
+    private Instant changedSince;
+    private String watermarkColumn;
+    private final Map<String, String> tableWatermarkColumns = new LinkedHashMap<>();
     private MappingExtractor mappingExtractor;
 
     private Builder() {}
@@ -297,6 +313,35 @@ public final class RowGuard {
     /** Enables or disables redacting observed values in findings. */
     public Builder redactValues(boolean redactValues) {
       this.redactValues = redactValues;
+      return this;
+    }
+
+    /** Sets an inclusive UTC cutoff instant for incremental scanning against a watermark column. */
+    public Builder changedSince(Instant changedSince) {
+      this.changedSince = changedSince;
+      return this;
+    }
+
+    /**
+     * Sets the default temporal watermark column name used when {@link #changedSince} is active.
+     */
+    public Builder watermarkColumn(String watermarkColumn) {
+      if (watermarkColumn == null || watermarkColumn.isBlank()) {
+        throw new IllegalArgumentException("watermarkColumn must not be blank");
+      }
+      this.watermarkColumn = watermarkColumn.trim();
+      return this;
+    }
+
+    /** Sets a per-entity or per-table watermark column override for {@link #changedSince}. */
+    public Builder watermarkColumn(String entityOrTable, String column) {
+      if (entityOrTable == null || entityOrTable.isBlank()) {
+        throw new IllegalArgumentException("entityOrTable must not be blank");
+      }
+      if (column == null || column.isBlank()) {
+        throw new IllegalArgumentException("watermark column must not be blank");
+      }
+      this.tableWatermarkColumns.put(entityOrTable.trim(), column.trim());
       return this;
     }
 
