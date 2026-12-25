@@ -221,7 +221,7 @@ public final class RowGuard {
   private static String resolveToolVersion() {
     Package pkg = RowGuard.class.getPackage();
     String impl = pkg == null ? null : pkg.getImplementationVersion();
-    return impl == null || impl.isBlank() ? "2.0.0-SNAPSHOT" : impl;
+    return impl == null || impl.isBlank() ? "2.0.0" : impl;
   }
 
   /** Runtime exception thrown when entity loading or database scanning fails. */

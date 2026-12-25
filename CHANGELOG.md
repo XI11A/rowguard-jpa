@@ -7,7 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-25
+
 ### Added
+- **Multi-database GA release** supporting **PostgreSQL 16+**, **MySQL 8.x**, and **MariaDB 11.x** across `rowguard-core`, `rowguard-cli`, `rowguard-junit`, `rowguard-maven-plugin`, `rowguard-spring-boot-starter`, and `rowguard-report-ui` (incorporating M17–M19).
 - M19 v2.0.0 GA release readiness: updated `Dockerfile`, `README.md`, `ARCHITECTURE.md`, `docs/ci-usage.md`, and `run-demo.sh` (`--db postgres|mysql|mariadb`) for multi-DB PostgreSQL 16+, MySQL 8.x, and MariaDB 11.x workflows.
 
 ## [2.0.0-beta.1] - 2026-12-25
