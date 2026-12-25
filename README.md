@@ -102,6 +102,8 @@ RowGuardAssertions.assertNoBadRows(entityManagerFactory, dataSource);
 | `RG003` | `NULL_IN_PRIMITIVE` | `ERROR` | `NULL` column mapped to a Java primitive field | [RG003](docs/rules/RG003.md) |
 | `RG004` | `NULL_IN_NON_NULLABLE` | `WARNING` | `NULL` column on non-primitive mapping marked non-nullable | [RG004](docs/rules/RG004.md) |
 | `RG005` | `STRING_EXCEEDS_LENGTH` | `WARNING` | String longer than explicit `@Column(length = ...)` (or `255` with `--assume-default-length`) | [RG005](docs/rules/RG005.md) |
+| `RG006` | `NUMERIC_OVERFLOW` | `ERROR` | Numeric value outside the mapped Java numeric type range (`byte`/`short`/`int`/`long`/`float`) | [RG006](docs/rules/RG006.md) |
+| `RG007` | `INVALID_UUID` | `ERROR` | Non-null text value not matching canonical UUID format on a `java.util.UUID` field | [RG007](docs/rules/RG007.md) |
 
 ## Safety
 

@@ -15,7 +15,9 @@ public final class Rules {
           new EnumOrdinalOutOfRangeRule(),
           new NullInPrimitiveRule(),
           new NullInNonNullableRule(),
-          new StringExceedsLengthRule());
+          new StringExceedsLengthRule(),
+          new NumericOverflowRule(),
+          new InvalidUuidRule());
 
   private static final Map<String, Rule> BY_ID;
 
@@ -29,7 +31,7 @@ public final class Rules {
 
   private Rules() {}
 
-  /** Returns all built-in rules in canonical order ({@code RG001}–{@code RG005}). */
+  /** Returns all built-in rules in canonical order ({@code RG001}–{@code RG007}). */
   public static List<Rule> all() {
     return ALL;
   }

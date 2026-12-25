@@ -1,10 +1,12 @@
 package io.github.xi11a.rowguard.rule;
 
+import java.math.BigDecimal;
 import java.sql.Array;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.util.List;
+import java.util.Objects;
 
 /** Typed JDBC bind parameter for {@link Probe} queries. */
 public sealed interface SqlParam {
@@ -29,6 +31,11 @@ public sealed interface SqlParam {
     return new StringParam(value);
   }
 
+  /** Creates a {@link BigDecimal} parameter for exact numeric bound checks. */
+  static SqlParam ofBigDecimal(BigDecimal value) {
+    return new BigDecimalParam(value);
+  }
+
   /** Creates a PostgreSQL {@code text[]} array parameter. */
   static SqlParam textArray(List<String> values) {
     return new TextArrayParam(values);
@@ -49,6 +56,20 @@ public sealed interface SqlParam {
     public void bind(Connection connection, PreparedStatement statement, int index)
         throws SQLException {
       statement.setString(index, value);
+    }
+  }
+
+  /** Numeric {@link BigDecimal} JDBC parameter. */
+  record BigDecimalParam(BigDecimal value) implements SqlParam {
+    /** Validates that {@code value} is non-null. */
+    public BigDecimalParam {
+      Objects.requireNonNull(value, "value must not be null");
+    }
+
+    @Override
+    public void bind(Connection connection, PreparedStatement statement, int index)
+        throws SQLException {
+      statement.setBigDecimal(index, value);
     }
   }
 
