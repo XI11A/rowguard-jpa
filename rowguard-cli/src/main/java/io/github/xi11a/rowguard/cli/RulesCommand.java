@@ -10,7 +10,7 @@ import picocli.CommandLine.ExitCode;
 import picocli.CommandLine.Model.CommandSpec;
 import picocli.CommandLine.Spec;
 
-/** Prints the built-in rule catalogue ({@code RG001}–{@code RG005}). */
+/** Prints the built-in rule catalogue ({@code RG001}–{@code RG010}). */
 @Command(
     name = "rules",
     mixinStandardHelpOptions = true,
@@ -36,12 +36,13 @@ public final class RulesCommand implements Callable<Integer> {
     out.println(header);
     out.println("-".repeat(header.length()));
     for (Rule rule : rules) {
+      String description = rule.optIn() ? "[opt-in] " + rule.description() : rule.description();
       out.printf(
           "%-6s  %-" + titleWidth + "s  %-8s  %s%n",
           rule.id(),
           rule.title(),
           rule.severity().name(),
-          rule.description());
+          description);
     }
     out.flush();
     return ExitCode.OK;

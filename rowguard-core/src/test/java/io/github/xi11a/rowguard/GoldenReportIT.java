@@ -44,7 +44,7 @@ class GoldenReportIT {
             .scanPaths(List.of(resolveRepoFile("rowguard-demo/target/classes")))
             .dataSource(dataSource)
             .schema("public")
-            .rules(Rules.all())
+            .rules(Rules.defaults())
             .maxFindingsPerRule(100)
             .build()
             .scan();

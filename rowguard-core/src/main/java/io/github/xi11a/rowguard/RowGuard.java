@@ -57,7 +57,7 @@ public final class RowGuard {
     this.namingStrategy =
         builder.namingStrategy == null ? NamingStrategyOption.spring() : builder.namingStrategy;
     this.hibernateProperties = Map.copyOf(builder.hibernateProperties);
-    this.rules = builder.rules == null ? Rules.all() : List.copyOf(builder.rules);
+    this.rules = resolveRules(builder.rules, builder.includeOptInRules);
     this.excludeEntities = List.copyOf(builder.excludeEntities);
     this.excludeTables = List.copyOf(builder.excludeTables);
     this.maxFindingsPerRule = builder.maxFindingsPerRule;
@@ -143,10 +143,27 @@ public final class RowGuard {
     return new ExtractionResult(kept, raw.notices());
   }
 
+  private static List<Rule> resolveRules(List<Rule> configured, boolean includeOptInRules) {
+    if (configured == null) {
+      return includeOptInRules ? Rules.all() : Rules.defaults();
+    }
+    if (!includeOptInRules) {
+      return List.copyOf(configured);
+    }
+    List<Rule> combined = new ArrayList<>(configured);
+    for (Rule rule : Rules.all()) {
+      if (rule.optIn()
+          && combined.stream().noneMatch(existing -> existing.id().equals(rule.id()))) {
+        combined.add(rule);
+      }
+    }
+    return List.copyOf(combined);
+  }
+
   private static String resolveToolVersion() {
     Package pkg = RowGuard.class.getPackage();
     String impl = pkg == null ? null : pkg.getImplementationVersion();
-    return impl == null || impl.isBlank() ? "0.4.0" : impl;
+    return impl == null || impl.isBlank() ? "0.5.0-SNAPSHOT" : impl;
   }
 
   /** Runtime exception thrown when entity loading or database scanning fails. */
@@ -170,7 +187,8 @@ public final class RowGuard {
     private DataSource dataSource;
     private String schema = "public";
     private NamingStrategyOption namingStrategy = NamingStrategyOption.spring();
-    private List<Rule> rules = Rules.all();
+    private List<Rule> rules;
+    private boolean includeOptInRules = false;
     private int maxFindingsPerRule = 100;
     private int statementTimeoutSeconds = 30;
     private boolean assumeDefaultLength = false;
@@ -226,9 +244,15 @@ public final class RowGuard {
       return this;
     }
 
-    /** Sets the enabled rules (default {@link Rules#all()}). */
+    /** Sets the enabled rules (default {@link Rules#defaults()}). */
     public Builder rules(List<Rule> rules) {
       this.rules = rules;
+      return this;
+    }
+
+    /** Includes opt-in rules such as {@code RG010} alongside default or configured rules. */
+    public Builder includeOptInRules(boolean includeOptInRules) {
+      this.includeOptInRules = includeOptInRules;
       return this;
     }
 

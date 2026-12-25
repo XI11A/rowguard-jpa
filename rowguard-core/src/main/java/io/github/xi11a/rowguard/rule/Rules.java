@@ -19,7 +19,10 @@ public final class Rules {
           new NumericOverflowRule(),
           new InvalidUuidRule(),
           new InvalidTemporalFormatRule(),
-          new InvalidJsonShapeRule());
+          new InvalidJsonShapeRule(),
+          new OrphanForeignKeyRule());
+
+  private static final List<Rule> DEFAULTS = ALL.stream().filter(rule -> !rule.optIn()).toList();
 
   private static final Map<String, Rule> BY_ID;
 
@@ -33,9 +36,17 @@ public final class Rules {
 
   private Rules() {}
 
-  /** Returns all built-in rules in canonical order ({@code RG001}–{@code RG009}). */
+  /** Returns all built-in rules in canonical order ({@code RG001}–{@code RG010}). */
   public static List<Rule> all() {
     return ALL;
+  }
+
+  /**
+   * Returns all default-enabled rules in canonical order ({@code RG001}–{@code RG009}, excluding
+   * opt-in rules such as {@code RG010}).
+   */
+  public static List<Rule> defaults() {
+    return DEFAULTS;
   }
 
   /**

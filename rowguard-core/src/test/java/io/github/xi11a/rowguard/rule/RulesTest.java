@@ -7,6 +7,7 @@ import io.github.xi11a.rowguard.model.ColumnMapping;
 import io.github.xi11a.rowguard.model.EntityMapping;
 import io.github.xi11a.rowguard.model.EnumMapping;
 import io.github.xi11a.rowguard.model.EnumStyle;
+import io.github.xi11a.rowguard.model.ForeignKeyTarget;
 import io.github.xi11a.rowguard.model.InheritanceKind;
 import io.github.xi11a.rowguard.model.JavaKind;
 import io.github.xi11a.rowguard.model.JsonShape;
@@ -532,14 +533,92 @@ class RulesTest {
   }
 
   @Test
-  void rulesRegistryContainsAllNineRulesAndResolvesIds() {
+  void rg010GeneratesVerifiedNotExistsProbeAndChecksCompatibility() {
+    OrphanForeignKeyRule rg010 = new OrphanForeignKeyRule();
+    assertThat(rg010.id()).isEqualTo("RG010");
+    assertThat(rg010.severity()).isEqualTo(Severity.ERROR);
+    assertThat(rg010.optIn()).isTrue();
+
+    ColumnMapping plainCol =
+        new ColumnMapping(
+            "name",
+            "name",
+            JavaKind.STRING,
+            String.class.getName(),
+            false,
+            true,
+            null,
+            false,
+            null,
+            false,
+            false);
+    assertThat(rg010.appliesTo(plainCol, RuleContext.defaults())).isFalse();
+
+    ColumnMapping fkCol =
+        new ColumnMapping(
+            "manager",
+            "manager_id",
+            JavaKind.OTHER,
+            "example.Sample",
+            false,
+            true,
+            null,
+            false,
+            null,
+            false,
+            false,
+            JsonShape.NONE,
+            new ForeignKeyTarget("example.Sample", "public", "samples", "id"));
+    assertThat(rg010.appliesTo(fkCol, RuleContext.defaults())).isTrue();
+
+    assertThat(
+            rg010.checkTargetCompatibility(
+                fkCol,
+                new ColumnMetadata("manager_id", "bigint", "int8"),
+                new ColumnMetadata("id", "integer", "int4")))
+        .isNull();
+    assertThat(
+            rg010.checkTargetCompatibility(
+                fkCol,
+                new ColumnMetadata("manager_id", "uuid", "uuid"),
+                new ColumnMetadata("id", "character varying", "varchar")))
+        .contains("not type-compatible");
+
+    Probe probe =
+        rg010.buildProbe(
+            sampleEntity, fkCol, "public", "samples", "manager_id", RuleContext.defaults());
+    assertThat(probe.countSql())
+        .isEqualTo(
+            "SELECT COUNT(*) FROM \"public\".\"samples\" "
+                + "WHERE \"public\".\"samples\".\"manager_id\" IS NOT NULL "
+                + "AND NOT EXISTS (SELECT 1 FROM \"public\".\"samples\" AS rg_ref "
+                + "WHERE rg_ref.\"id\" = \"public\".\"samples\".\"manager_id\")");
+    assertThat(probe.sampleSql())
+        .contains("\"public\".\"samples\".\"manager_id\"::text AS observed_value")
+        .contains("ORDER BY \"tenant_id\", \"id\" LIMIT ?");
+    assertThat(probe.predicateParams()).isEmpty();
+    assertThat(rg010.formatMessage(sampleEntity, fkCol, "99"))
+        .contains("99")
+        .contains("samples.id");
+    assertThat(rg010.suggestedSql("public", "samples", "manager_id", fkCol, "99"))
+        .contains("NOT EXISTS");
+    assertThat(rg010.hint(sampleEntity, fkCol)).contains("FOREIGN KEY");
+  }
+
+  @Test
+  void rulesRegistryContainsAllTenRulesDefaultsAndResolvesIds() {
     assertThat(Rules.all())
         .extracting(Rule::id)
         .containsExactly(
-            "RG001", "RG002", "RG003", "RG004", "RG005", "RG006", "RG007", "RG008", "RG009");
-    assertThat(Rules.byIds(List.of("rg001", "RG008", "RG009")))
+            "RG001", "RG002", "RG003", "RG004", "RG005", "RG006", "RG007", "RG008", "RG009",
+            "RG010");
+    assertThat(Rules.defaults())
         .extracting(Rule::id)
-        .containsExactly("RG001", "RG008", "RG009");
+        .containsExactly(
+            "RG001", "RG002", "RG003", "RG004", "RG005", "RG006", "RG007", "RG008", "RG009");
+    assertThat(Rules.byIds(List.of("rg001", "RG008", "RG010")))
+        .extracting(Rule::id)
+        .containsExactly("RG001", "RG008", "RG010");
     assertThatThrownBy(() -> Rules.byIds(List.of("RG999")))
         .isInstanceOf(IllegalArgumentException.class);
   }

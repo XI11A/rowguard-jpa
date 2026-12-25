@@ -19,6 +19,8 @@ import java.util.Objects;
  * @param partOfSubclassInSingleTable {@code true} if declared on a subclass in a {@code
  *     SINGLE_TABLE} hierarchy
  * @param jsonShape expected JSON shape when mapped as JSON, otherwise {@link JsonShape#NONE}
+ * @param foreignKeyTarget referenced parent target for single-column
+ *     {@code @ManyToOne}/{@code @OneToOne} associations, otherwise {@code null}
  */
 public record ColumnMapping(
     String attributePath,
@@ -32,7 +34,8 @@ public record ColumnMapping(
     EnumMapping enumMapping,
     boolean hasConverter,
     boolean partOfSubclassInSingleTable,
-    JsonShape jsonShape) {
+    JsonShape jsonShape,
+    ForeignKeyTarget foreignKeyTarget) {
 
   /** Validates required fields and length/JSON invariants of a column mapping. */
   public ColumnMapping {
@@ -46,7 +49,10 @@ public record ColumnMapping(
     jsonShape = jsonShape == null ? JsonShape.NONE : jsonShape;
   }
 
-  /** Backward-compatible constructor defaulting {@code jsonShape} to {@link JsonShape#NONE}. */
+  /**
+   * Backward-compatible constructor defaulting {@code jsonShape} to {@link JsonShape#NONE} and
+   * {@code foreignKeyTarget} to {@code null}.
+   */
   public ColumnMapping(
       String attributePath,
       String column,
@@ -71,6 +77,37 @@ public record ColumnMapping(
         enumMapping,
         hasConverter,
         partOfSubclassInSingleTable,
-        JsonShape.NONE);
+        JsonShape.NONE,
+        null);
+  }
+
+  /** Backward-compatible constructor defaulting {@code foreignKeyTarget} to {@code null}. */
+  public ColumnMapping(
+      String attributePath,
+      String column,
+      JavaKind javaKind,
+      String javaType,
+      boolean javaPrimitive,
+      boolean declaredNullable,
+      Integer declaredLength,
+      boolean lengthExplicit,
+      EnumMapping enumMapping,
+      boolean hasConverter,
+      boolean partOfSubclassInSingleTable,
+      JsonShape jsonShape) {
+    this(
+        attributePath,
+        column,
+        javaKind,
+        javaType,
+        javaPrimitive,
+        declaredNullable,
+        declaredLength,
+        lengthExplicit,
+        enumMapping,
+        hasConverter,
+        partOfSubclassInSingleTable,
+        jsonShape,
+        null);
   }
 }
