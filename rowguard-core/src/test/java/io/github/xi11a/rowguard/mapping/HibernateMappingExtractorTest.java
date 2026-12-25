@@ -9,6 +9,7 @@ import io.github.xi11a.rowguard.mapping.fixtures.MappingFixtures.AutoTagConverte
 import io.github.xi11a.rowguard.mapping.fixtures.MappingFixtures.Car;
 import io.github.xi11a.rowguard.mapping.fixtures.MappingFixtures.ChildEntity;
 import io.github.xi11a.rowguard.mapping.fixtures.MappingFixtures.Color;
+import io.github.xi11a.rowguard.mapping.fixtures.MappingFixtures.CompositeFkChild;
 import io.github.xi11a.rowguard.mapping.fixtures.MappingFixtures.ConverterEntity;
 import io.github.xi11a.rowguard.mapping.fixtures.MappingFixtures.CustomerWithEmbeddables;
 import io.github.xi11a.rowguard.mapping.fixtures.MappingFixtures.EmbeddedIdEntity;
@@ -17,7 +18,9 @@ import io.github.xi11a.rowguard.mapping.fixtures.MappingFixtures.IdClassEntity;
 import io.github.xi11a.rowguard.mapping.fixtures.MappingFixtures.JsonEntity;
 import io.github.xi11a.rowguard.mapping.fixtures.MappingFixtures.ParentEntity;
 import io.github.xi11a.rowguard.mapping.fixtures.MappingFixtures.ParentProfile;
+import io.github.xi11a.rowguard.mapping.fixtures.MappingFixtures.ReferencedTargetEntity;
 import io.github.xi11a.rowguard.mapping.fixtures.MappingFixtures.SavingsAccount;
+import io.github.xi11a.rowguard.mapping.fixtures.MappingFixtures.SelfRefAndNonPkChild;
 import io.github.xi11a.rowguard.mapping.fixtures.MappingFixtures.TablePerClassBase;
 import io.github.xi11a.rowguard.mapping.fixtures.MappingFixtures.TablePerClassChild;
 import io.github.xi11a.rowguard.mapping.fixtures.MappingFixtures.Truck;
@@ -25,6 +28,7 @@ import io.github.xi11a.rowguard.mapping.fixtures.MappingFixtures.Vehicle;
 import io.github.xi11a.rowguard.model.ColumnMapping;
 import io.github.xi11a.rowguard.model.EntityMapping;
 import io.github.xi11a.rowguard.model.EnumStyle;
+import io.github.xi11a.rowguard.model.ForeignKeyTarget;
 import io.github.xi11a.rowguard.model.InheritanceKind;
 import io.github.xi11a.rowguard.model.JavaKind;
 import io.github.xi11a.rowguard.model.JsonShape;
@@ -377,6 +381,49 @@ class HibernateMappingExtractorTest {
       assertThat(lrCols.get("reason").lengthExplicit()).isFalse();
       assertThat(lrCols.get("reason").declaredLength()).isNull();
     }
+  }
+
+  @Test
+  void extractsForeignKeyTargetsForToOneAndSkipsCompositeFk() {
+    ExtractionResult result =
+        extractor.extract(
+            List.of(
+                ParentEntity.class,
+                ChildEntity.class,
+                ParentProfile.class,
+                ReferencedTargetEntity.class,
+                SelfRefAndNonPkChild.class,
+                EmbeddedIdEntity.class,
+                CompositeFkChild.class),
+            MappingExtractionOptions.defaults());
+
+    Map<String, EntityMapping> byTable =
+        result.entities().stream()
+            .collect(Collectors.toMap(EntityMapping::table, Function.identity()));
+
+    Map<String, ColumnMapping> childCols = byPath(byTable.get("children"));
+    assertThat(childCols.get("parent").foreignKeyTarget())
+        .isEqualTo(new ForeignKeyTarget(ParentEntity.class.getName(), "public", "parents", "id"));
+
+    Map<String, ColumnMapping> profileCols = byPath(byTable.get("parent_profiles"));
+    assertThat(profileCols.get("parent").foreignKeyTarget())
+        .isEqualTo(new ForeignKeyTarget(ParentEntity.class.getName(), "public", "parents", "id"));
+
+    Map<String, ColumnMapping> selfRefCols = byPath(byTable.get("fk_children"));
+    assertThat(selfRefCols.get("manager").foreignKeyTarget())
+        .isEqualTo(
+            new ForeignKeyTarget(
+                SelfRefAndNonPkChild.class.getName(), "public", "fk_children", "id"));
+    assertThat(selfRefCols.get("targetByCode").foreignKeyTarget())
+        .isEqualTo(
+            new ForeignKeyTarget(
+                ReferencedTargetEntity.class.getName(), "public", "ref_targets", "ext_code"));
+
+    List<ColumnMapping> compositeFkCols =
+        byTable.get("composite_fk_children").columns().stream()
+            .filter(c -> "tenantItem".equals(c.attributePath()))
+            .toList();
+    assertThat(compositeFkCols).hasSize(2).allMatch(c -> c.foreignKeyTarget() == null);
   }
 
   private static Map<String, ColumnMapping> byPath(EntityMapping entity) {

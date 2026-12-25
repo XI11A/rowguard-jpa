@@ -52,7 +52,7 @@ rowguard --version
 
 Exit codes: `0` no findings at/above `--fail-on` (`error` by default, or `warning` / `none`), `1` findings present, `2` configuration or usage error, `3` runtime/connection/classloading error.
 
-Key flags: `--classpath`, `--schema`, `--naming-strategy <spring|jpa|fqcn>`, `--hibernate-property k=v`, `--rules RG001,RG003`, `--exclude-entity <glob>`, `--exclude-table <glob>`, `--assume-default-length`, `--redact-values`, `--max-findings-per-rule`, `--statement-timeout`, `--quiet`, `--verbose`.
+Key flags: `--classpath`, `--schema`, `--naming-strategy <spring|jpa|fqcn>`, `--hibernate-property k=v`, `--rules default|all|RG001,...`, `--include-opt-in`, `--exclude-entity <glob>`, `--exclude-table <glob>`, `--assume-default-length`, `--redact-values`, `--max-findings-per-rule`, `--statement-timeout`, `--quiet`, `--verbose`.
 
 ## CI usage
 
@@ -106,6 +106,7 @@ RowGuardAssertions.assertNoBadRows(entityManagerFactory, dataSource);
 | `RG007` | `INVALID_UUID` | `ERROR` | Non-null text value not matching canonical UUID format on a `java.util.UUID` field | [RG007](docs/rules/RG007.md) |
 | `RG008` | `INVALID_TEMPORAL_FORMAT` | `ERROR` | Non-null value unparseable as the mapped Java date/time type | [RG008](docs/rules/RG008.md) |
 | `RG009` | `INVALID_JSON_SHAPE` | `ERROR` | Malformed JSON or mismatched top-level JSON structure (`object` vs `array`) on `@JdbcTypeCode(SqlTypes.JSON)` | [RG009](docs/rules/RG009.md) |
+| `RG010` | `ORPHAN_FOREIGN_KEY` | `ERROR` (opt-in) | Non-null `@ManyToOne` / `@OneToOne` foreign key referencing a missing parent row | [RG010](docs/rules/RG010.md) |
 
 ## Safety
 

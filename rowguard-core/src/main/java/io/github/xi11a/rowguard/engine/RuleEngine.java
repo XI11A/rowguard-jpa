@@ -6,9 +6,11 @@ import io.github.xi11a.rowguard.model.ColumnMapping;
 import io.github.xi11a.rowguard.model.ColumnSummary;
 import io.github.xi11a.rowguard.model.EntityMapping;
 import io.github.xi11a.rowguard.model.Finding;
+import io.github.xi11a.rowguard.model.ForeignKeyTarget;
 import io.github.xi11a.rowguard.model.Meta;
 import io.github.xi11a.rowguard.model.Notice;
 import io.github.xi11a.rowguard.model.ScanResult;
+import io.github.xi11a.rowguard.rule.OrphanForeignKeyRule;
 import io.github.xi11a.rowguard.rule.Probe;
 import io.github.xi11a.rowguard.rule.Rule;
 import io.github.xi11a.rowguard.rule.RuleContext;
@@ -103,13 +105,15 @@ public final class RuleEngine {
               String dbVersion = nonNull(dbMeta.getDatabaseProductVersion(), "unknown");
               int entitiesScanned = 0;
               int columnsScanned = 0;
+              Map<String, TableMetadata> tableCache = new LinkedHashMap<>();
 
               for (EntityMapping entity : extractionResult.entities()) {
                 String schema =
                     entity.schema() != null && !entity.schema().isBlank()
                         ? entity.schema()
                         : defaultSchema;
-                TableMetadata tableMeta = introspector.inspectTable(conn, schema, entity.table());
+                TableMetadata tableMeta =
+                    inspectTableCached(conn, schema, entity.table(), tableCache);
                 if (!tableMeta.exists()) {
                   notices.add(
                       new Notice(
@@ -179,17 +183,92 @@ public final class RuleEngine {
                     if (!rule.appliesTo(col, ruleContext)) {
                       continue;
                     }
-                    String incompatibility = rule.checkTypeCompatibility(col, dbCol);
-                    if (incompatibility != null) {
-                      notices.add(
-                          new Notice(
-                              "SKIPPED", entity.entityName(), "TYPE_MISMATCH", incompatibility));
-                      continue;
+                    Probe probe;
+                    if (rule instanceof OrphanForeignKeyRule orphanRule) {
+                      ForeignKeyTarget fkTarget = col.foreignKeyTarget();
+                      if (fkTarget == null) {
+                        continue;
+                      }
+                      String targetSchema =
+                          fkTarget.targetSchema() != null && !fkTarget.targetSchema().isBlank()
+                              ? fkTarget.targetSchema()
+                              : defaultSchema;
+                      TableMetadata targetTableMeta =
+                          inspectTableCached(
+                              conn, targetSchema, fkTarget.targetTable(), tableCache);
+                      if (!targetTableMeta.exists()) {
+                        notices.add(
+                            new Notice(
+                                "SKIPPED",
+                                entity.entityName(),
+                                "MISSING_TARGET_TABLE",
+                                "Target table "
+                                    + targetSchema
+                                    + "."
+                                    + fkTarget.targetTable()
+                                    + " referenced by '"
+                                    + dbCol.name()
+                                    + "' was not found in information_schema.columns; skipping RG010."));
+                        continue;
+                      }
+                      ColumnMetadata targetDbCol =
+                          targetTableMeta.findColumn(fkTarget.targetColumn());
+                      if (targetDbCol == null) {
+                        notices.add(
+                            new Notice(
+                                "SKIPPED",
+                                entity.entityName(),
+                                "MISSING_TARGET_COLUMN",
+                                "Target column '"
+                                    + fkTarget.targetColumn()
+                                    + "' on "
+                                    + targetSchema
+                                    + "."
+                                    + fkTarget.targetTable()
+                                    + " referenced by '"
+                                    + dbCol.name()
+                                    + "' was not found in information_schema.columns; skipping RG010."));
+                        continue;
+                      }
+                      String fkIncompatibility =
+                          orphanRule.checkTargetCompatibility(col, dbCol, targetDbCol);
+                      if (fkIncompatibility != null) {
+                        notices.add(
+                            new Notice(
+                                "SKIPPED",
+                                entity.entityName(),
+                                "TYPE_MISMATCH",
+                                fkIncompatibility));
+                        continue;
+                      }
+                      probe =
+                          orphanRule.buildProbe(
+                              verifiedEntity,
+                              col,
+                              schema,
+                              entity.table(),
+                              dbCol.name(),
+                              targetSchema,
+                              fkTarget.targetTable(),
+                              targetDbCol.name(),
+                              ruleContext);
+                    } else {
+                      String incompatibility = rule.checkTypeCompatibility(col, dbCol);
+                      if (incompatibility != null) {
+                        notices.add(
+                            new Notice(
+                                "SKIPPED", entity.entityName(), "TYPE_MISMATCH", incompatibility));
+                        continue;
+                      }
+                      probe =
+                          rule.buildProbe(
+                              verifiedEntity,
+                              col,
+                              schema,
+                              entity.table(),
+                              dbCol.name(),
+                              ruleContext);
                     }
-
-                    Probe probe =
-                        rule.buildProbe(
-                            verifiedEntity, col, schema, entity.table(), dbCol.name(), ruleContext);
                     long totalBad = executeCount(conn, probe, statementTimeoutSeconds);
                     if (totalBad > 0) {
                       List<Finding> sampled =
@@ -224,7 +303,7 @@ public final class RuleEngine {
     long durationMs = Math.max(0L, Duration.between(startedAt, finishedAt).toMillis());
     Meta meta =
         new Meta(
-            nonNull(toolVersion, "0.4.0"),
+            nonNull(toolVersion, "0.5.0-SNAPSHOT"),
             startedAt,
             finishedAt,
             durationMs,
@@ -361,6 +440,19 @@ public final class RuleEngine {
       return raw;
     }
     return raw.substring(0, MAX_OBSERVED_VALUE_LENGTH - 3) + "...";
+  }
+
+  private TableMetadata inspectTableCached(
+      Connection conn, String schema, String table, Map<String, TableMetadata> cache)
+      throws SQLException {
+    String key = schema + "." + table;
+    TableMetadata cached = cache.get(key);
+    if (cached != null) {
+      return cached;
+    }
+    TableMetadata inspected = introspector.inspectTable(conn, schema, table);
+    cache.put(key, inspected);
+    return inspected;
   }
 
   private static String nonNull(String value, String fallback) {

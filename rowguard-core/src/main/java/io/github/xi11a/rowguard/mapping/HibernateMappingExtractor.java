@@ -11,6 +11,7 @@ import io.github.xi11a.rowguard.model.ColumnMapping;
 import io.github.xi11a.rowguard.model.EntityMapping;
 import io.github.xi11a.rowguard.model.EnumMapping;
 import io.github.xi11a.rowguard.model.EnumStyle;
+import io.github.xi11a.rowguard.model.ForeignKeyTarget;
 import io.github.xi11a.rowguard.model.InheritanceKind;
 import io.github.xi11a.rowguard.model.JavaKind;
 import io.github.xi11a.rowguard.model.JsonShape;
@@ -203,9 +204,10 @@ public final class HibernateMappingExtractor implements MappingExtractor {
                       + root.getEntityName()));
           continue;
         }
-        entities.add(extractRootOrJoinedEntity(root, inheritance, defaultSchema, annotationIndex));
+        entities.add(
+            extractRootOrJoinedEntity(metadata, root, inheritance, defaultSchema, annotationIndex));
       } else if (pc instanceof JoinedSubclass joined) {
-        entities.add(extractJoinedSubclassEntity(joined, defaultSchema, annotationIndex));
+        entities.add(extractJoinedSubclassEntity(metadata, joined, defaultSchema, annotationIndex));
       } else {
         log.debug("Ignoring unhandled PersistentClass type: {}", pc.getClass().getName());
       }
@@ -224,6 +226,7 @@ public final class HibernateMappingExtractor implements MappingExtractor {
   }
 
   private EntityMapping extractRootOrJoinedEntity(
+      Metadata metadata,
       RootClass root,
       InheritanceKind inheritance,
       String defaultSchema,
@@ -233,7 +236,15 @@ public final class HibernateMappingExtractor implements MappingExtractor {
     List<ColumnMapping> columns = new ArrayList<>();
 
     extractProperties(
-        root.getMappedClass(), root.getProperties(), "", false, Map.of(), annotationIndex, columns);
+        metadata,
+        defaultSchema,
+        root.getMappedClass(),
+        root.getProperties(),
+        "",
+        false,
+        Map.of(),
+        annotationIndex,
+        columns);
 
     if (inheritance == InheritanceKind.SINGLE_TABLE) {
       Set<String> seenKeys = new LinkedHashSet<>();
@@ -244,6 +255,8 @@ public final class HibernateMappingExtractor implements MappingExtractor {
         if (sub instanceof SingleTableSubclass) {
           List<ColumnMapping> subColumns = new ArrayList<>();
           extractProperties(
+              metadata,
+              defaultSchema,
               sub.getMappedClass(),
               sub.getProperties(),
               "",
@@ -274,11 +287,16 @@ public final class HibernateMappingExtractor implements MappingExtractor {
   }
 
   private EntityMapping extractJoinedSubclassEntity(
-      JoinedSubclass joined, String defaultSchema, BytecodeAnnotationIndex annotationIndex) {
+      Metadata metadata,
+      JoinedSubclass joined,
+      String defaultSchema,
+      BytecodeAnnotationIndex annotationIndex) {
     Table table = joined.getTable();
     List<String> idColumns = extractIdColumns(joined, table);
     List<ColumnMapping> columns = new ArrayList<>();
     extractProperties(
+        metadata,
+        defaultSchema,
         joined.getMappedClass(),
         joined.getProperties(),
         "",
@@ -301,6 +319,8 @@ public final class HibernateMappingExtractor implements MappingExtractor {
   }
 
   private void extractProperties(
+      Metadata metadata,
+      String defaultSchema,
       Class<?> ownerClass,
       List<Property> properties,
       String pathPrefix,
@@ -325,6 +345,8 @@ public final class HibernateMappingExtractor implements MappingExtractor {
         Map<String, ColumnOverrideSpec> mergedOverrides =
             mergeOverrides(activeOverrides, ownerClass, prop.getName(), annotationIndex);
         extractProperties(
+            metadata,
+            defaultSchema,
             componentClass,
             component.getProperties(),
             attrPath,
@@ -336,7 +358,15 @@ public final class HibernateMappingExtractor implements MappingExtractor {
       }
 
       if (value instanceof ToOne toOne) {
-        extractToOne(ownerClass, prop, toOne, attrPath, partOfSubclassInSingleTable, out);
+        extractToOne(
+            metadata,
+            defaultSchema,
+            ownerClass,
+            prop,
+            toOne,
+            attrPath,
+            partOfSubclassInSingleTable,
+            out);
         continue;
       }
 
@@ -382,6 +412,8 @@ public final class HibernateMappingExtractor implements MappingExtractor {
   }
 
   private void extractToOne(
+      Metadata metadata,
+      String defaultSchema,
       Class<?> ownerClass,
       Property prop,
       ToOne toOne,
@@ -397,6 +429,7 @@ public final class HibernateMappingExtractor implements MappingExtractor {
         toOne.getReferencedEntityName() != null
             ? toOne.getReferencedEntityName()
             : resolveMemberClassName(member, Object.class.getName());
+    ForeignKeyTarget fkTarget = resolveForeignKeyTarget(metadata, defaultSchema, toOne);
 
     for (Selectable selectable : toOne.getSelectables()) {
       if (selectable instanceof Column col && !selectable.isFormula()) {
@@ -413,9 +446,70 @@ public final class HibernateMappingExtractor implements MappingExtractor {
                 false,
                 null,
                 false,
-                partOfSubclassInSingleTable));
+                partOfSubclassInSingleTable,
+                JsonShape.NONE,
+                fkTarget));
       }
     }
+  }
+
+  private static ForeignKeyTarget resolveForeignKeyTarget(
+      Metadata metadata, String defaultSchema, ToOne toOne) {
+    if (toOne.getColumnSpan() != 1) {
+      return null;
+    }
+    String referencedEntityName = toOne.getReferencedEntityName();
+    if (referencedEntityName == null || referencedEntityName.isBlank()) {
+      return null;
+    }
+    PersistentClass targetPc = metadata.getEntityBinding(referencedEntityName);
+    if (targetPc == null || targetPc instanceof UnionSubclass) {
+      return null;
+    }
+    if (targetPc instanceof RootClass targetRoot
+        && detectInheritanceKind(targetRoot) == InheritanceKind.TABLE_PER_CLASS) {
+      return null;
+    }
+    Table targetTable = targetPc.getTable();
+    if (targetTable == null || targetTable.getName() == null || targetTable.getName().isBlank()) {
+      return null;
+    }
+    String targetSchema = resolveSchema(targetTable, defaultSchema);
+    String targetColumn = resolveReferencedTargetColumn(targetPc, targetTable, toOne);
+    if (targetColumn == null || targetColumn.isBlank()) {
+      return null;
+    }
+    return new ForeignKeyTarget(
+        targetPc.getEntityName(), targetSchema, targetTable.getName(), targetColumn);
+  }
+
+  private static String resolveReferencedTargetColumn(
+      PersistentClass targetPc, Table targetTable, ToOne toOne) {
+    String refPropName = toOne.getReferencedPropertyName();
+    if (refPropName != null && !refPropName.isBlank()) {
+      try {
+        Property refProp = targetPc.getRecursiveProperty(refPropName);
+        if (refProp != null
+            && refProp.getValue() != null
+            && refProp.getValue().getColumnSpan() == 1) {
+          for (Selectable s : refProp.getValue().getSelectables()) {
+            if (s instanceof Column col && !s.isFormula()) {
+              return col.getName();
+            }
+          }
+        }
+      } catch (RuntimeException ignored) {
+        log.debug(
+            "Could not resolve referenced property '{}' on '{}'",
+            refPropName,
+            targetPc.getEntityName());
+      }
+    }
+    if (toOne.isReferenceToPrimaryKey() || refPropName == null || refPropName.isBlank()) {
+      List<String> targetIds = extractIdColumns(targetPc, targetTable);
+      return targetIds.size() == 1 ? targetIds.get(0) : null;
+    }
+    return null;
   }
 
   private ColumnMapping extractBasicValue(

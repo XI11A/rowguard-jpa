@@ -234,6 +234,48 @@ class ScanCommandIT {
     assertThat(missingClasses.err()).doesNotContain(CLI_TEST_SECRET);
   }
 
+  @Test
+  void includeOptInAndRulesAllEnableRg010InMeta() throws IOException {
+    String classesDir = resolveRepoPath("rowguard-demo/target/classes").toString();
+    Path defaultJson = tempDir.resolve("default.json");
+    Path optInJson = tempDir.resolve("optin.json");
+
+    RunResult defaultRun =
+        runCli(
+            Map.of("RG_PW", CLI_TEST_SECRET),
+            "scan",
+            "--classes",
+            classesDir,
+            "--jdbc-url",
+            POSTGRES.getJdbcUrl(),
+            "--user",
+            CLI_TEST_ROLE,
+            "--password-env",
+            "RG_PW",
+            "--json",
+            defaultJson.toString());
+    assertThat(defaultRun.exitCode()).isEqualTo(1);
+    assertThat(Files.readString(defaultJson)).contains("\"RG009\"").doesNotContain("\"RG010\"");
+
+    RunResult optInRun =
+        runCli(
+            Map.of("RG_PW", CLI_TEST_SECRET),
+            "scan",
+            "--classes",
+            classesDir,
+            "--jdbc-url",
+            POSTGRES.getJdbcUrl(),
+            "--user",
+            CLI_TEST_ROLE,
+            "--password-env",
+            "RG_PW",
+            "--include-opt-in",
+            "--json",
+            optInJson.toString());
+    assertThat(optInRun.exitCode()).isEqualTo(1);
+    assertThat(Files.readString(optInJson)).contains("\"RG010\"");
+  }
+
   private static RunResult runCli(Map<String, String> env, String... args) {
     StringWriter out = new StringWriter();
     StringWriter err = new StringWriter();

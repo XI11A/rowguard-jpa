@@ -19,6 +19,7 @@ import jakarta.persistence.IdClass;
 import jakarta.persistence.Inheritance;
 import jakarta.persistence.InheritanceType;
 import jakarta.persistence.JoinColumn;
+import jakarta.persistence.JoinColumns;
 import jakarta.persistence.Lob;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.MappedSuperclass;
@@ -351,5 +352,38 @@ public final class MappingFixtures {
     private String rawJson;
 
     private String plainText;
+  }
+
+  @Entity
+  @Table(name = "ref_targets")
+  public static class ReferencedTargetEntity {
+    @Id private Long id;
+
+    @Column(name = "ext_code", unique = true)
+    private String extCode;
+  }
+
+  @Entity
+  @Table(name = "fk_children")
+  public static class SelfRefAndNonPkChild {
+    @Id private Long id;
+
+    @ManyToOne
+    @JoinColumn(name = "manager_id")
+    private SelfRefAndNonPkChild manager;
+
+    @ManyToOne
+    @JoinColumn(name = "target_code", referencedColumnName = "ext_code")
+    private ReferencedTargetEntity targetByCode;
+  }
+
+  @Entity
+  @Table(name = "composite_fk_children")
+  public static class CompositeFkChild {
+    @Id private Long id;
+
+    @ManyToOne
+    @JoinColumns({@JoinColumn(name = "fk_tenant_id"), @JoinColumn(name = "fk_item_code")})
+    private EmbeddedIdEntity tenantItem;
   }
 }

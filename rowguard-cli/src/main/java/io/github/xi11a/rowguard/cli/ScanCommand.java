@@ -135,10 +135,16 @@ public final class ScanCommand implements Callable<Integer> {
 
   @Option(
       names = "--rules",
-      defaultValue = "all",
-      paramLabel = "<RG001,RG003,...>",
-      description = "Comma-separated rule IDs or 'all'. Default: ${DEFAULT-VALUE}.")
-  private String rulesOption = "all";
+      defaultValue = "default",
+      paramLabel = "<default|all|RG001,...>",
+      description =
+          "Comma-separated rule IDs, 'default' (excluding opt-in rules), or 'all'. Default: ${DEFAULT-VALUE}.")
+  private String rulesOption = "default";
+
+  @Option(
+      names = "--include-opt-in",
+      description = "Include opt-in rules such as RG010 alongside default or selected rules.")
+  private boolean includeOptIn;
 
   @Option(
       names = "--exclude-entity",
@@ -261,6 +267,7 @@ public final class ScanCommand implements Callable<Integer> {
               .schema(schema)
               .namingStrategy(namingOption)
               .rules(enabledRules)
+              .includeOptInRules(includeOptIn)
               .maxFindingsPerRule(maxFindingsPerRule)
               .statementTimeoutSeconds(statementTimeoutSeconds)
               .assumeDefaultLength(assumeDefaultLength)
@@ -316,13 +323,17 @@ public final class ScanCommand implements Callable<Integer> {
   }
 
   private static List<Rule> parseRules(String raw) {
-    if (raw == null || raw.isBlank() || "all".equalsIgnoreCase(raw.trim())) {
+    if (raw == null || raw.isBlank() || "default".equalsIgnoreCase(raw.trim())) {
+      return Rules.defaults();
+    }
+    if ("all".equalsIgnoreCase(raw.trim())) {
       return Rules.all();
     }
     List<String> ids =
         Arrays.stream(raw.split(",")).map(String::trim).filter(s -> !s.isEmpty()).toList();
     if (ids.isEmpty()) {
-      throw new IllegalArgumentException("--rules must list at least one rule ID or 'all'.");
+      throw new IllegalArgumentException(
+          "--rules must list at least one rule ID, 'default', or 'all'.");
     }
     return Rules.byIds(ids);
   }

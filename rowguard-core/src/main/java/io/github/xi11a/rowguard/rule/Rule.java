@@ -23,6 +23,15 @@ public interface Rule {
   String description();
 
   /**
+   * Returns {@code true} if this rule is opt-in and excluded from default rule sets.
+   *
+   * @return {@code true} for opt-in rules, {@code false} for default rules
+   */
+  default boolean optIn() {
+    return false;
+  }
+
+  /**
    * Returns {@code true} if this rule applies to {@code column} under {@code context}.
    *
    * @param column mapped column metadata
