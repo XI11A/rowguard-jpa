@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-25
+
 ### Added
 - M13 Maven verify-phase plugin (`rowguard-maven-plugin`): `rowguard:scan` Mojo (`RowGuardScanMojo`) bound to `verify` with `MavenCredentialSupport` secret/URL scrubbing, `passwordEnv`/`passwordFile`/`password`, incremental/opt-in/redaction/report configuration, `README.md` snippet, unit tests, and Testcontainers `RowGuardScanMojoIT`.
 
