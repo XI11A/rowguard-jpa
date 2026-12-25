@@ -25,6 +25,11 @@ const SEVERITY_BY_RULE_FALLBACK: Record<string, Severity> = {
   RG003: 'ERROR',
   RG004: 'WARNING',
   RG005: 'WARNING',
+  RG006: 'ERROR',
+  RG007: 'ERROR',
+  RG008: 'ERROR',
+  RG009: 'ERROR',
+  RG010: 'ERROR',
 };
 
 function groupKey(entity: string, column: string, ruleId: string): string {

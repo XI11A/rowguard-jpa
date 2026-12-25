@@ -17,6 +17,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
+import org.testcontainers.mysql.MySQLContainer;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.utility.MountableFile;
 
@@ -34,6 +35,16 @@ class ScanCommandIT {
           .withPassword("rowguard_admin")
           .withCopyFileToContainer(
               MountableFile.forHostPath(resolveRepoPath("rowguard-demo/seed.sql")),
+              "/docker-entrypoint-initdb.d/01-seed.sql");
+
+  @Container
+  static final MySQLContainer MYSQL =
+      new MySQLContainer("mysql:8.4")
+          .withDatabaseName("rowguard_demo")
+          .withUsername("rowguard_admin")
+          .withPassword("rowguard_admin")
+          .withCopyFileToContainer(
+              MountableFile.forHostPath(resolveRepoPath("rowguard-demo/seed-mysql.sql")),
               "/docker-entrypoint-initdb.d/01-seed.sql");
 
   @TempDir Path tempDir;
@@ -318,6 +329,51 @@ class ScanCommandIT {
             "--fail-on",
             "warning");
     assertThat(cliOverride.exitCode()).isEqualTo(1);
+  }
+
+  @Test
+  void scansMySqlDemoWithSeedMysqlSql() throws IOException {
+    String classesDir = resolveRepoPath("rowguard-demo/target/classes").toString();
+    Path jsonOut = tempDir.resolve("mysql-demo.json");
+
+    RunResult run =
+        runCli(
+            Map.of("RG_PW", "rowguard_ro"),
+            "scan",
+            "--classes",
+            classesDir,
+            "--jdbc-url",
+            MYSQL.getJdbcUrl(),
+            "--user",
+            "rowguard_ro",
+            "--password-env",
+            "RG_PW",
+            "--json",
+            jsonOut.toString());
+
+    assertThat(run.exitCode()).isEqualTo(1);
+    assertThat(run.out()).contains("FAIL: 18 bad row(s)");
+    assertThat(Files.readString(jsonOut))
+        .contains("\"databaseProduct\" : \"MySQL\"")
+        .contains("\"schema\" : \"rowguard_demo\"")
+        .contains("\"ruleId\" : \"RG001\"")
+        .contains("\"ruleId\" : \"RG005\"");
+
+    RunResult withDefaultLen =
+        runCli(
+            Map.of("RG_PW", "rowguard_ro"),
+            "scan",
+            "--classes",
+            classesDir,
+            "--jdbc-url",
+            MYSQL.getJdbcUrl(),
+            "--user",
+            "rowguard_ro",
+            "--password-env",
+            "RG_PW",
+            "--assume-default-length");
+    assertThat(withDefaultLen.exitCode()).isEqualTo(1);
+    assertThat(withDefaultLen.out()).contains("FAIL: 19 bad row(s)");
   }
 
   private static RunResult runCli(Map<String, String> env, String... args) {

@@ -14,6 +14,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
+import org.testcontainers.mariadb.MariaDBContainer;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.utility.MountableFile;
 
@@ -28,6 +29,16 @@ class RowGuardScanMojoIT {
           .withPassword("rowguard_admin")
           .withCopyFileToContainer(
               MountableFile.forHostPath(resolveRepoPath("rowguard-demo/seed.sql")),
+              "/docker-entrypoint-initdb.d/01-seed.sql");
+
+  @Container
+  static final MariaDBContainer MARIADB =
+      new MariaDBContainer("mariadb:11.4")
+          .withDatabaseName("rowguard_demo")
+          .withUsername("rowguard_admin")
+          .withPassword("rowguard_admin")
+          .withCopyFileToContainer(
+              MountableFile.forHostPath(resolveRepoPath("rowguard-demo/seed-mysql.sql")),
               "/docker-entrypoint-initdb.d/01-seed.sql");
 
   @TempDir Path tempDir;
@@ -69,6 +80,34 @@ class RowGuardScanMojoIT {
     nonFailingMojo.excludeTables = List.of("employees", "leave_requests");
     nonFailingMojo.failOn = "error";
     nonFailingMojo.execute();
+  }
+
+  @Test
+  void executesVerifyScanAgainstMariaDbDemo() throws Exception {
+    Path demoClasses = resolveRepoPath("rowguard-demo/target/classes");
+    Path jsonOut = tempDir.resolve("target/mariadb-rowguard.json");
+
+    MavenProject project = new MavenProject();
+    Build build = new Build();
+    build.setOutputDirectory(demoClasses.toString());
+    project.setBuild(build);
+
+    RowGuardScanMojo mojo = new RowGuardScanMojo(Map.of("RG_RO_PW", "rowguard_ro")::get);
+    mojo.project = project;
+    mojo.jdbcUrl = MARIADB.getJdbcUrl();
+    mojo.user = "rowguard_ro";
+    mojo.passwordEnv = "RG_RO_PW";
+    mojo.jsonReport = jsonOut.toFile();
+    mojo.failOn = "error";
+
+    assertThatThrownBy(mojo::execute)
+        .isInstanceOf(MojoFailureException.class)
+        .hasMessageContaining("18 bad row(s)");
+
+    assertThat(Files.readString(jsonOut))
+        .contains("\"databaseProduct\" : \"MariaDB\"")
+        .contains("\"schema\" : \"rowguard_demo\"")
+        .contains("\"ruleId\" : \"RG001\"");
   }
 
   private static Path resolveRepoPath(String relativePath) {

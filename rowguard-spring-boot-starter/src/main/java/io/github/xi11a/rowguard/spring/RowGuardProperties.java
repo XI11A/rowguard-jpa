@@ -16,8 +16,11 @@ public class RowGuardProperties {
   /** Whether {@code rowguard-jpa} auto-configuration is enabled. */
   private boolean enabled = true;
 
-  /** Default PostgreSQL schema when entities omit {@code @Table(schema)}. */
-  private String schema = "public";
+  /**
+   * Default database schema or catalog when entities omit {@code @Table(schema)} (auto-detected
+   * from the active {@code DbDialect} when unset).
+   */
+  private String schema;
 
   /** Physical naming strategy ({@code spring}, {@code jpa}, or custom FQCN). */
   private String namingStrategy = "spring";
@@ -33,6 +36,9 @@ public class RowGuardProperties {
 
   /** Glob patterns excluding matching table names. */
   private List<String> excludeTables = new ArrayList<>();
+
+  /** Glob patterns excluding matching column names/paths. */
+  private List<String> excludeColumns = new ArrayList<>();
 
   /** Whether String fields without explicit {@code @Column(length)} are checked against 255. */
   private boolean assumeDefaultLength = false;
@@ -132,6 +138,17 @@ public class RowGuardProperties {
   /** Sets table exclusion globs. */
   public void setExcludeTables(List<String> excludeTables) {
     this.excludeTables = excludeTables == null ? new ArrayList<>() : new ArrayList<>(excludeTables);
+  }
+
+  /** Returns column exclusion globs. */
+  public List<String> getExcludeColumns() {
+    return excludeColumns;
+  }
+
+  /** Sets column exclusion globs. */
+  public void setExcludeColumns(List<String> excludeColumns) {
+    this.excludeColumns =
+        excludeColumns == null ? new ArrayList<>() : new ArrayList<>(excludeColumns);
   }
 
   /** Returns whether default String length 255 is assumed. */

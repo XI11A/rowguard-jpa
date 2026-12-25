@@ -26,7 +26,7 @@ class RowGuardScanMojoTest {
   @Test
   void invalidConfigurationThrowsMojoExecutionExceptionWithoutLeakingSecrets() {
     RowGuardScanMojo badUrl = new RowGuardScanMojo(Map.of("DB_PW", "top_secret")::get);
-    badUrl.jdbcUrl = "jdbc:mysql://localhost:3306/db";
+    badUrl.jdbcUrl = "jdbc:oracle:thin:@localhost:1521:xe";
     badUrl.user = "ro";
     badUrl.passwordEnv = "DB_PW";
     assertThatThrownBy(badUrl::execute)
