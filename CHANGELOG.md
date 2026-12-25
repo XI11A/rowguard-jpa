@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-25
+
 ### Added
 - M9 numeric & UUID integrity rules: `RG006` (`NUMERIC_OVERFLOW` checking Java `byte`/`short`/`int`/`long`/`float` bounds via `SqlParam.BigDecimalParam`), `RG007` (`INVALID_UUID` checking canonical UUID syntax on `java.util.UUID` columns), `docs/rules/RG006.md`–`RG007.md` synced with `rowguard explain`, unit tests, and Testcontainers `NumericAndUuidRulesIT`.
 
