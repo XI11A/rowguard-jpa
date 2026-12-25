@@ -68,8 +68,14 @@ public final class ScanCommand implements Callable<Integer> {
   private final Function<String, String> envLookup;
 
   @Option(
+      names = "--config",
+      paramLabel = "<path>",
+      description =
+          "Load reusable scan options from a .properties file (explicit CLI flags override).")
+  private Path configPath;
+
+  @Option(
       names = "--classes",
-      required = true,
       arity = "1..*",
       paramLabel = "<path>",
       description = "Directories or JARs with compiled entity classes (repeatable).")
@@ -84,14 +90,12 @@ public final class ScanCommand implements Callable<Integer> {
 
   @Option(
       names = "--jdbc-url",
-      required = true,
       paramLabel = "<url>",
       description = "PostgreSQL JDBC URL (for example jdbc:postgresql://localhost:5432/db).")
   private String jdbcUrl;
 
   @Option(
       names = "--user",
-      required = true,
       paramLabel = "<name>",
       description = "Database username (read-only role recommended).")
   private String user;
@@ -159,6 +163,13 @@ public final class ScanCommand implements Callable<Integer> {
       paramLabel = "<glob>",
       description = "Glob pattern excluding matching table names (repeatable).")
   private List<String> excludeTables = new ArrayList<>();
+
+  @Option(
+      names = "--exclude-column",
+      paramLabel = "<glob>",
+      description =
+          "Glob pattern excluding matching columns (column, Entity.column, table.column, or Entity.attr) (repeatable).")
+  private List<String> excludeColumns = new ArrayList<>();
 
   @Option(
       names = "--max-findings-per-rule",
@@ -244,6 +255,11 @@ public final class ScanCommand implements Callable<Integer> {
     String resolvedPassword;
 
     try {
+      applyConfigFile(CliConfigFile.load(configPath), spec.commandLine().getParseResult());
+      if (classes == null || classes.isEmpty()) {
+        throw new IllegalArgumentException(
+            "Missing required option '--classes' (supply on CLI or via --config).");
+      }
       if (quiet && verbose) {
         throw new IllegalArgumentException("--quiet and --verbose cannot be used together.");
       }
@@ -284,7 +300,10 @@ public final class ScanCommand implements Callable<Integer> {
       failOnThreshold = FailOn.parse(failOn);
       enabledRules = parseRules(rulesOption);
       namingOption = NamingStrategyOption.parse(namingStrategy);
-      parsedHibernateProps = parseHibernateProperties(hibernateProperties);
+      Map<String, String> mergedHibernateProps =
+          new LinkedHashMap<>(CliConfigFile.load(configPath).hibernateProperties());
+      mergedHibernateProps.putAll(parseHibernateProperties(hibernateProperties));
+      parsedHibernateProps = mergedHibernateProps;
       resolvedPassword =
           PasswordResolver.resolve(passwordEnv, passwordFile, password, envLookup, err);
     } catch (IllegalArgumentException ex) {
@@ -330,6 +349,9 @@ public final class ScanCommand implements Callable<Integer> {
       }
       for (String glob : excludeTables) {
         builder.excludeTable(glob);
+      }
+      for (String glob : excludeColumns) {
+        builder.excludeColumn(glob);
       }
 
       result = builder.build().scan();
@@ -433,6 +455,105 @@ public final class ScanCommand implements Callable<Integer> {
       }
     }
     return new WatermarkSpec(defaultCol, overrides);
+  }
+
+  private void applyConfigFile(CliConfigFile config, picocli.CommandLine.ParseResult parseResult) {
+    if (!parseResult.hasMatchedOption("--classes")) {
+      List<Path> cfgClasses = config.pathListValue("classes");
+      if (!cfgClasses.isEmpty()) {
+        this.classes = new ArrayList<>(cfgClasses);
+      }
+    }
+    if (!parseResult.hasMatchedOption("--classpath")) {
+      List<Path> cfgClasspath = config.pathListValue("classpath");
+      if (!cfgClasspath.isEmpty()) {
+        this.classpath = new ArrayList<>(cfgClasspath);
+      }
+    }
+    if (!parseResult.hasMatchedOption("--jdbc-url") && config.stringValue("jdbcUrl") != null) {
+      this.jdbcUrl = config.stringValue("jdbcUrl");
+    }
+    if (!parseResult.hasMatchedOption("--user") && config.stringValue("user") != null) {
+      this.user = config.stringValue("user");
+    }
+    if (!parseResult.hasMatchedOption("--password-env")
+        && config.stringValue("passwordEnv") != null) {
+      this.passwordEnv = config.stringValue("passwordEnv");
+    }
+    if (!parseResult.hasMatchedOption("--password-file")
+        && config.stringValue("passwordFile") != null) {
+      this.passwordFile = Path.of(config.stringValue("passwordFile"));
+    }
+    if (!parseResult.hasMatchedOption("--schema") && config.stringValue("schema") != null) {
+      this.schema = config.stringValue("schema");
+    }
+    if (!parseResult.hasMatchedOption("--naming-strategy")
+        && config.stringValue("namingStrategy") != null) {
+      this.namingStrategy = config.stringValue("namingStrategy");
+    }
+    if (!parseResult.hasMatchedOption("--rules") && config.stringValue("rules") != null) {
+      this.rulesOption = config.stringValue("rules");
+    }
+    if (!parseResult.hasMatchedOption("--include-opt-in")) {
+      this.includeOptIn = config.booleanValue("includeOptIn", this.includeOptIn);
+    }
+    List<String> mergedEntities = new ArrayList<>(config.listValue("excludeEntities"));
+    if (this.excludeEntities != null) {
+      mergedEntities.addAll(this.excludeEntities);
+    }
+    this.excludeEntities = mergedEntities;
+
+    List<String> mergedTables = new ArrayList<>(config.listValue("excludeTables"));
+    if (this.excludeTables != null) {
+      mergedTables.addAll(this.excludeTables);
+    }
+    this.excludeTables = mergedTables;
+
+    List<String> mergedColumns = new ArrayList<>(config.listValue("excludeColumns"));
+    if (this.excludeColumns != null) {
+      mergedColumns.addAll(this.excludeColumns);
+    }
+    this.excludeColumns = mergedColumns;
+
+    if (!parseResult.hasMatchedOption("--max-findings-per-rule")) {
+      this.maxFindingsPerRule = config.intValue("maxFindingsPerRule", this.maxFindingsPerRule);
+    }
+    if (!parseResult.hasMatchedOption("--statement-timeout")) {
+      this.statementTimeoutSeconds =
+          config.intValue("statementTimeout", this.statementTimeoutSeconds);
+    }
+    if (!parseResult.hasMatchedOption("--assume-default-length")) {
+      this.assumeDefaultLength =
+          config.booleanValue("assumeDefaultLength", this.assumeDefaultLength);
+    }
+    if (!parseResult.hasMatchedOption("--redact-values")) {
+      this.redactValues = config.booleanValue("redactValues", this.redactValues);
+    }
+    if (!parseResult.hasMatchedOption("--changed-since")
+        && config.stringValue("changedSince") != null) {
+      this.changedSinceRaw = config.stringValue("changedSince");
+    }
+    if (!parseResult.hasMatchedOption("--watermark-column")) {
+      List<String> cfgWatermarks = config.listValue("watermarkColumns");
+      if (!cfgWatermarks.isEmpty()) {
+        this.watermarkColumns = new ArrayList<>(cfgWatermarks);
+      }
+    }
+    if (!parseResult.hasMatchedOption("--report") && config.stringValue("report") != null) {
+      this.htmlReportPath = Path.of(config.stringValue("report"));
+    }
+    if (!parseResult.hasMatchedOption("--json") && config.stringValue("json") != null) {
+      this.jsonReportPath = Path.of(config.stringValue("json"));
+    }
+    if (!parseResult.hasMatchedOption("--fail-on") && config.stringValue("failOn") != null) {
+      this.failOn = config.stringValue("failOn");
+    }
+    if (!parseResult.hasMatchedOption("--quiet")) {
+      this.quiet = config.booleanValue("quiet", this.quiet);
+    }
+    if (!parseResult.hasMatchedOption("--verbose")) {
+      this.verbose = config.booleanValue("verbose", this.verbose);
+    }
   }
 
   private record WatermarkSpec(String defaultColumn, Map<String, String> tableOverrides) {}

@@ -90,6 +90,8 @@ public class RowGuardScanMojo extends AbstractMojo {
 
   @Parameter List<String> excludeTables = new ArrayList<>();
 
+  @Parameter List<String> excludeColumns = new ArrayList<>();
+
   @Parameter(property = "rowguard.maxFindingsPerRule", defaultValue = "100")
   int maxFindingsPerRule = 100;
 
@@ -219,6 +221,11 @@ public class RowGuardScanMojo extends AbstractMojo {
       if (excludeTables != null) {
         for (String glob : excludeTables) {
           builder.excludeTable(glob);
+        }
+      }
+      if (excludeColumns != null) {
+        for (String glob : excludeColumns) {
+          builder.excludeColumn(glob);
         }
       }
 

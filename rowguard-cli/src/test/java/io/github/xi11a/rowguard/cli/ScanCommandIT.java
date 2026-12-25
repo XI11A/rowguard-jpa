@@ -276,6 +276,50 @@ class ScanCommandIT {
     assertThat(Files.readString(optInJson)).contains("\"RG010\"");
   }
 
+  @Test
+  void configFileAndExcludeColumnWorkEndToEnd() throws IOException {
+    String classesDir = resolveRepoPath("rowguard-demo/target/classes").toString();
+    Path configOut = tempDir.resolve("config-scan.json");
+    Path configFile = tempDir.resolve("rowguard.properties");
+    Files.writeString(
+        configFile,
+        """
+        classes = %s
+        jdbcUrl = %s
+        user = %s
+        passwordEnv = RG_PW
+        excludeColumns = departments.*, leave_requests.*, employees.status, employees.grade
+        failOn = error
+        """
+            .formatted(classesDir, POSTGRES.getJdbcUrl(), CLI_TEST_ROLE));
+
+    // Only employees.bio (RG005 WARNING) remains un-excluded; failOn=error in config -> exit 0!
+    // Overriding failOn=warning on CLI flips exit code to 1, proving CLI overrides config.
+    RunResult fromConfig =
+        runCli(
+            Map.of("RG_PW", CLI_TEST_SECRET),
+            "scan",
+            "--config",
+            configFile.toString(),
+            "--json",
+            configOut.toString());
+    assertThat(fromConfig.exitCode()).isZero();
+    assertThat(Files.readString(configOut))
+        .contains("\"ruleId\" : \"RG005\"")
+        .doesNotContain("\"ruleId\" : \"RG001\"")
+        .doesNotContain("\"ruleId\" : \"RG003\"");
+
+    RunResult cliOverride =
+        runCli(
+            Map.of("RG_PW", CLI_TEST_SECRET),
+            "scan",
+            "--config",
+            configFile.toString(),
+            "--fail-on",
+            "warning");
+    assertThat(cliOverride.exitCode()).isEqualTo(1);
+  }
+
   private static RunResult runCli(Map<String, String> env, String... args) {
     StringWriter out = new StringWriter();
     StringWriter err = new StringWriter();

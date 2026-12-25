@@ -8,6 +8,7 @@ import io.github.xi11a.rowguard.report.ConsoleReporter;
 import io.github.xi11a.rowguard.report.ConsoleReporter.AnsiMode;
 import jakarta.persistence.EntityManagerFactory;
 import jakarta.persistence.metamodel.ManagedType;
+import java.time.Instant;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -17,8 +18,8 @@ import javax.sql.DataSource;
 import org.junit.jupiter.api.Assertions;
 
 /**
- * JUnit 5 assertions for verifying that a PostgreSQL {@link DataSource} contains no rows violating
- * the JPA mappings registered on an {@link EntityManagerFactory}.
+ * JUnit 5 assertions for verifying that a {@link DataSource} contains no rows violating the JPA
+ * mappings registered on an {@link EntityManagerFactory}.
  */
 public final class RowGuardAssertions {
 
@@ -34,7 +35,7 @@ public final class RowGuardAssertions {
    * found.
    *
    * @param entityManagerFactory initialized JPA entity manager factory
-   * @param dataSource target PostgreSQL data source (a read-only role is recommended)
+   * @param dataSource target database data source (a read-only role is recommended)
    */
   public static void assertNoBadRows(
       EntityManagerFactory entityManagerFactory, DataSource dataSource) {
@@ -46,7 +47,7 @@ public final class RowGuardAssertions {
    * findings meet or exceed {@code failOn}.
    *
    * @param entityManagerFactory initialized JPA entity manager factory
-   * @param dataSource target PostgreSQL data source
+   * @param dataSource target database data source
    * @param failOn minimum severity that fails the assertion
    */
   public static void assertNoBadRows(
@@ -55,12 +56,91 @@ public final class RowGuardAssertions {
   }
 
   /**
+   * Scans the database using all managed JPA classes from {@code entityManagerFactory}, optionally
+   * enabling opt-in rules such as {@code RG010}, and fails on findings of {@link Severity#WARNING}
+   * or higher.
+   *
+   * @param entityManagerFactory initialized JPA entity manager factory
+   * @param dataSource target database data source
+   * @param includeOptInRules when {@code true}, also runs opt-in rules such as {@code RG010}
+   */
+  public static void assertNoBadRows(
+      EntityManagerFactory entityManagerFactory, DataSource dataSource, boolean includeOptInRules) {
+    assertNoBadRows(entityManagerFactory, dataSource, Severity.WARNING, includeOptInRules);
+  }
+
+  /**
+   * Scans the database using all managed JPA classes from {@code entityManagerFactory}, optionally
+   * enabling opt-in rules such as {@code RG010}, and fails when findings meet or exceed {@code
+   * failOn}.
+   *
+   * @param entityManagerFactory initialized JPA entity manager factory
+   * @param dataSource target database data source
+   * @param failOn minimum severity that fails the assertion
+   * @param includeOptInRules when {@code true}, also runs opt-in rules such as {@code RG010}
+   */
+  public static void assertNoBadRows(
+      EntityManagerFactory entityManagerFactory,
+      DataSource dataSource,
+      Severity failOn,
+      boolean includeOptInRules) {
+    assertNoBadRows(
+        entityManagerFactory,
+        dataSource,
+        failOn,
+        builder -> builder.includeOptInRules(includeOptInRules));
+  }
+
+  /**
+   * Scans rows where {@code watermarkColumn >= changedSince} and fails on findings of {@link
+   * Severity#WARNING} or higher.
+   *
+   * @param entityManagerFactory initialized JPA entity manager factory
+   * @param dataSource target database data source
+   * @param changedSince inclusive UTC cutoff timestamp
+   * @param watermarkColumn temporal watermark column name
+   */
+  public static void assertNoBadRows(
+      EntityManagerFactory entityManagerFactory,
+      DataSource dataSource,
+      Instant changedSince,
+      String watermarkColumn) {
+    assertNoBadRows(
+        entityManagerFactory, dataSource, Severity.WARNING, changedSince, watermarkColumn);
+  }
+
+  /**
+   * Scans rows where {@code watermarkColumn >= changedSince} and fails when findings meet or exceed
+   * {@code failOn}.
+   *
+   * @param entityManagerFactory initialized JPA entity manager factory
+   * @param dataSource target database data source
+   * @param failOn minimum severity that fails the assertion
+   * @param changedSince inclusive UTC cutoff timestamp
+   * @param watermarkColumn temporal watermark column name
+   */
+  public static void assertNoBadRows(
+      EntityManagerFactory entityManagerFactory,
+      DataSource dataSource,
+      Severity failOn,
+      Instant changedSince,
+      String watermarkColumn) {
+    Objects.requireNonNull(changedSince, "changedSince must not be null");
+    Objects.requireNonNull(watermarkColumn, "watermarkColumn must not be null");
+    assertNoBadRows(
+        entityManagerFactory,
+        dataSource,
+        failOn,
+        builder -> builder.changedSince(changedSince).watermarkColumn(watermarkColumn));
+  }
+
+  /**
    * Scans the database using managed JPA classes from {@code entityManagerFactory} with custom
    * {@link RowGuard.Builder} configuration and fails on any bad row ({@link Severity#WARNING} or
    * higher).
    *
    * @param entityManagerFactory initialized JPA entity manager factory
-   * @param dataSource target PostgreSQL data source
+   * @param dataSource target database data source
    * @param customizer builder customizer for rules, exclusions, redaction, or timeouts
    */
   public static void assertNoBadRows(
@@ -75,7 +155,7 @@ public final class RowGuardAssertions {
    * {@link RowGuard.Builder} configuration and fails when findings meet or exceed {@code failOn}.
    *
    * @param entityManagerFactory initialized JPA entity manager factory
-   * @param dataSource target PostgreSQL data source
+   * @param dataSource target database data source
    * @param failOn minimum severity that fails the assertion
    * @param customizer optional builder customizer
    */

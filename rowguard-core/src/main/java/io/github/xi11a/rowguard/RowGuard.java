@@ -41,6 +41,7 @@ public final class RowGuard {
   private final List<Rule> rules;
   private final List<String> excludeEntities;
   private final List<String> excludeTables;
+  private final List<String> excludeColumns;
   private final int maxFindingsPerRule;
   private final int statementTimeoutSeconds;
   private final boolean assumeDefaultLength;
@@ -62,6 +63,7 @@ public final class RowGuard {
     this.rules = resolveRules(builder.rules, builder.includeOptInRules);
     this.excludeEntities = List.copyOf(builder.excludeEntities);
     this.excludeTables = List.copyOf(builder.excludeTables);
+    this.excludeColumns = List.copyOf(builder.excludeColumns);
     this.maxFindingsPerRule = builder.maxFindingsPerRule;
     this.statementTimeoutSeconds = builder.statementTimeoutSeconds;
     this.assumeDefaultLength = builder.assumeDefaultLength;
@@ -138,7 +140,7 @@ public final class RowGuard {
   }
 
   private ExtractionResult filterExclusions(ExtractionResult raw) {
-    if (excludeEntities.isEmpty() && excludeTables.isEmpty()) {
+    if (excludeEntities.isEmpty() && excludeTables.isEmpty() && excludeColumns.isEmpty()) {
       return raw;
     }
     List<PathMatcher> entityMatchers =
@@ -149,14 +151,54 @@ public final class RowGuard {
         excludeTables.stream()
             .map(g -> FileSystems.getDefault().getPathMatcher("glob:" + g))
             .toList();
+    List<PathMatcher> columnMatchers =
+        excludeColumns.stream()
+            .map(g -> FileSystems.getDefault().getPathMatcher("glob:" + g))
+            .toList();
 
     List<EntityMapping> kept =
         raw.entities().stream()
             .filter(
                 em -> entityMatchers.stream().noneMatch(m -> m.matches(Path.of(em.entityName()))))
             .filter(em -> tableMatchers.stream().noneMatch(m -> m.matches(Path.of(em.table()))))
+            .map(em -> filterEntityColumns(em, columnMatchers))
             .toList();
     return new ExtractionResult(kept, raw.notices());
+  }
+
+  private static EntityMapping filterEntityColumns(
+      EntityMapping entity, List<PathMatcher> columnMatchers) {
+    if (columnMatchers.isEmpty()) {
+      return entity;
+    }
+    List<io.github.xi11a.rowguard.model.ColumnMapping> keptColumns =
+        entity.columns().stream()
+            .filter(col -> !isColumnExcluded(entity, col, columnMatchers))
+            .toList();
+    return new EntityMapping(
+        entity.entityName(),
+        entity.javaClass(),
+        entity.schema(),
+        entity.table(),
+        entity.idColumns(),
+        entity.inheritance(),
+        keptColumns);
+  }
+
+  private static boolean isColumnExcluded(
+      EntityMapping entity,
+      io.github.xi11a.rowguard.model.ColumnMapping col,
+      List<PathMatcher> columnMatchers) {
+    Path colName = Path.of(col.column());
+    Path entityCol = Path.of(entity.entityName() + "." + col.column());
+    Path tableCol = Path.of(entity.table() + "." + col.column());
+    Path entityAttr = Path.of(entity.entityName() + "." + col.attributePath());
+    return columnMatchers.stream()
+        .anyMatch(m ->
+            m.matches(colName)
+                || m.matches(entityCol)
+                || m.matches(tableCol)
+                || m.matches(entityAttr));
   }
 
   private static List<Rule> resolveRules(List<Rule> configured, boolean includeOptInRules) {
@@ -179,7 +221,7 @@ public final class RowGuard {
   private static String resolveToolVersion() {
     Package pkg = RowGuard.class.getPackage();
     String impl = pkg == null ? null : pkg.getImplementationVersion();
-    return impl == null || impl.isBlank() ? "0.9.0" : impl;
+    return impl == null || impl.isBlank() ? "1.0.0-SNAPSHOT" : impl;
   }
 
   /** Runtime exception thrown when entity loading or database scanning fails. */
@@ -200,6 +242,7 @@ public final class RowGuard {
     private final Map<String, String> hibernateProperties = new LinkedHashMap<>();
     private final List<String> excludeEntities = new ArrayList<>();
     private final List<String> excludeTables = new ArrayList<>();
+    private final List<String> excludeColumns = new ArrayList<>();
     private DataSource dataSource;
     private String schema = "public";
     private NamingStrategyOption namingStrategy = NamingStrategyOption.spring();
@@ -287,6 +330,16 @@ public final class RowGuard {
     public Builder excludeTable(String glob) {
       Objects.requireNonNull(glob, "glob must not be null");
       this.excludeTables.add(glob);
+      return this;
+    }
+
+    /**
+     * Adds a glob pattern excluding matching columns (matched against {@code column}, {@code
+     * Entity.column}, {@code table.column}, and {@code Entity.attributePath}).
+     */
+    public Builder excludeColumn(String glob) {
+      Objects.requireNonNull(glob, "glob must not be null");
+      this.excludeColumns.add(glob);
       return this;
     }
 

@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- M16 v1.0 GA polish: `--exclude-column` glob filtering (`RowGuard.Builder.excludeColumn(...)`, CLI `--exclude-column`, and Mojo `excludeColumns`), CLI `.properties` config file support (`--config <path>` via `CliConfigFile` with CLI flag overrides), `RowGuardAssertions` opt-in & incremental overloads (`includeOptInRules`, `changedSince` + `watermarkColumn`), and refreshed `ARCHITECTURE.md` / `README.md`.
+
 ## [0.9.0] - 2026-12-25
 
 ### Added
