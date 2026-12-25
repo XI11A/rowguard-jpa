@@ -7,8 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-25
+
 ### Added
 - M8 JUnit 5 helper module (`rowguard-junit`): `RowGuardAssertions.assertNoBadRows(entityManagerFactory, dataSource)` (plus severity threshold and builder customizer overloads), unit tests, and Testcontainers `RowGuardAssertionsIT`.
+
+### Fixed
+- `HibernateMappingExtractor`: enabled `ignoreClassVisibility()` in `BytecodeAnnotationIndex` so package-private JPA entity classes preserve explicit `@Column(length = ...)` metadata.
 
 ## [0.1.0] - 2026-12-25
 
