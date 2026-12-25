@@ -1,0 +1,15 @@
+<configuration>
+  <appender name="STDERR" class="ch.qos.logback.core.ConsoleAppender">
+    <target>System.err</target>
+    <encoder>
+      <pattern>%d{HH:mm:ss.SSS} %-5level %logger{36} - %msg%n</pattern>
+    </encoder>
+  </appender>
+
+  <logger name="org.hibernate" level="ERROR"/>
+  <logger name="org.jboss.logging" level="ERROR"/>
+
+  <root level="${ROWGUARD_LOG_LEVEL:-WARN}">
+    <appender-ref ref="STDERR"/>
+  </root>
+</configuration>
