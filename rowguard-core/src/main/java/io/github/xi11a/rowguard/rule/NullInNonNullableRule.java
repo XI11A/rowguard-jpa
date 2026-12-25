@@ -51,8 +51,10 @@ public final class NullInNonNullableRule implements Rule {
       String table,
       String dbColumnName,
       RuleContext context) {
-    String quotedCol = SqlIdentifier.quote(dbColumnName);
-    return Probe.of(schema, table, entity.idColumns(), null, quotedCol + " IS NULL", List.of());
+    var dialect = context.dialect();
+    String quotedCol = dialect.quoteIdentifier(dbColumnName);
+    return Probe.of(
+        dialect, schema, table, entity.idColumns(), null, quotedCol + " IS NULL", List.of());
   }
 
   @Override

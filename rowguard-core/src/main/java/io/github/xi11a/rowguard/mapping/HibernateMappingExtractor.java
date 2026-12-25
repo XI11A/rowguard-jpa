@@ -144,7 +144,11 @@ public final class HibernateMappingExtractor implements MappingExtractor {
     registryBuilder.applySetting(ALLOW_JDBC_METADATA_ACCESS, "false");
     registryBuilder.applySetting(TEMP_USE_JDBC_METADATA_DEFAULTS, "false");
     registryBuilder.applySetting(SchemaToolingSettings.HBM2DDL_AUTO, "none");
-    registryBuilder.applySetting(DIALECT_SETTING, PostgreSQLDialect.class.getName());
+    String dialectClass =
+        options.hibernateDialectClassName() != null
+            ? options.hibernateDialectClassName()
+            : PostgreSQLDialect.class.getName();
+    registryBuilder.applySetting(DIALECT_SETTING, dialectClass);
     registryBuilder.applySetting(
         MappingSettings.PHYSICAL_NAMING_STRATEGY, resolveNamingStrategy(options.namingStrategy()));
     if (options.defaultSchema() != null && !options.defaultSchema().isBlank()) {

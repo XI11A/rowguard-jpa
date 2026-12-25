@@ -1,7 +1,9 @@
 package io.github.xi11a.rowguard.rule;
 
+import io.github.xi11a.rowguard.dialect.DbDialect;
+import io.github.xi11a.rowguard.dialect.PostgresDialect;
+import io.github.xi11a.rowguard.dialect.SqlFragment;
 import io.github.xi11a.rowguard.sql.SqlGuard;
-import io.github.xi11a.rowguard.sql.SqlIdentifier;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -35,8 +37,8 @@ public record Probe(
   }
 
   /**
-   * Builds a {@link Probe} using double-quoted identifiers and {@link SqlGuard}-checked {@code
-   * SELECT} queries.
+   * Builds a {@link Probe} using {@link PostgresDialect#INSTANCE} identifier quoting and {@link
+   * SqlGuard}-checked {@code SELECT} queries.
    *
    * @param schema verified schema name
    * @param table verified table name
@@ -54,11 +56,43 @@ public record Probe(
       String selectValueExpr,
       String wherePredicate,
       List<SqlParam> predicateParams) {
+    return of(
+        PostgresDialect.INSTANCE,
+        schema,
+        table,
+        idColumns,
+        selectValueExpr,
+        wherePredicate,
+        predicateParams);
+  }
+
+  /**
+   * Builds a {@link Probe} using dialect-specific identifier quoting and {@link SqlGuard}-checked
+   * {@code SELECT} queries.
+   *
+   * @param dialect active database SQL dialect
+   * @param schema verified schema name
+   * @param table verified table name
+   * @param idColumns verified primary key column names
+   * @param selectValueExpr SQL expression for the observed value, or {@code null} for NULL checks
+   * @param wherePredicate parameterized {@code WHERE} predicate
+   * @param predicateParams bind parameters matching placeholders in {@code wherePredicate}
+   * @return constructed {@link Probe}
+   */
+  public static Probe of(
+      DbDialect dialect,
+      String schema,
+      String table,
+      List<String> idColumns,
+      String selectValueExpr,
+      String wherePredicate,
+      List<SqlParam> predicateParams) {
+    Objects.requireNonNull(dialect, "dialect must not be null");
     Objects.requireNonNull(schema, "schema must not be null");
     Objects.requireNonNull(table, "table must not be null");
     Objects.requireNonNull(wherePredicate, "wherePredicate must not be null");
 
-    String qualifiedTable = SqlIdentifier.qualifiedTable(schema, table);
+    String qualifiedTable = dialect.qualifiedTable(schema, table);
     String countSql = "SELECT COUNT(*) FROM " + qualifiedTable + " WHERE " + wherePredicate;
 
     List<String> effectiveIds = idColumns == null ? List.of() : idColumns;
@@ -67,7 +101,7 @@ public record Probe(
       if (i > 0) {
         selectList.append(", ");
       }
-      selectList.append(SqlIdentifier.quote(effectiveIds.get(i)));
+      selectList.append(dialect.quoteIdentifier(effectiveIds.get(i)));
     }
     boolean observeValue = selectValueExpr != null && !selectValueExpr.isBlank();
     if (observeValue) {
@@ -83,7 +117,9 @@ public record Probe(
         effectiveIds.isEmpty()
             ? ""
             : " ORDER BY "
-                + effectiveIds.stream().map(SqlIdentifier::quote).collect(Collectors.joining(", "));
+                + effectiveIds.stream()
+                    .map(dialect::quoteIdentifier)
+                    .collect(Collectors.joining(", "));
 
     String sampleSql =
         "SELECT "
@@ -100,7 +136,7 @@ public record Probe(
 
   /**
    * Returns a copy of this {@link Probe} narrowed to rows where {@code watermarkColumn >=
-   * changedSince}.
+   * changedSince} using {@link PostgresDialect#INSTANCE}.
    *
    * @param schema verified database schema
    * @param table verified database table
@@ -110,23 +146,43 @@ public record Probe(
    */
   public Probe withWatermark(
       String schema, String table, String watermarkColumn, Instant changedSince) {
+    return withWatermark(PostgresDialect.INSTANCE, schema, table, watermarkColumn, changedSince);
+  }
+
+  /**
+   * Returns a copy of this {@link Probe} narrowed to rows matching {@code
+   * dialect.watermarkPredicate(...)}.
+   *
+   * @param dialect active database SQL dialect
+   * @param schema verified database schema
+   * @param table verified database table
+   * @param watermarkColumn verified temporal watermark column name
+   * @param changedSince inclusive UTC cutoff instant
+   * @return filtered {@link Probe} passing {@link SqlGuard}
+   */
+  public Probe withWatermark(
+      DbDialect dialect,
+      String schema,
+      String table,
+      String watermarkColumn,
+      Instant changedSince) {
+    Objects.requireNonNull(dialect, "dialect must not be null");
     Objects.requireNonNull(schema, "schema must not be null");
     Objects.requireNonNull(table, "table must not be null");
     Objects.requireNonNull(watermarkColumn, "watermarkColumn must not be null");
     Objects.requireNonNull(changedSince, "changedSince must not be null");
 
-    String watermarkFilter =
-        SqlIdentifier.qualifiedTable(schema, table)
-            + "."
-            + SqlIdentifier.quote(watermarkColumn)
-            + " >= ?";
+    String qualifiedCol =
+        dialect.qualifiedTable(schema, table) + "." + dialect.quoteIdentifier(watermarkColumn);
+    SqlFragment watermark = dialect.watermarkPredicate(qualifiedCol, changedSince);
 
-    String filteredCountSql = injectWatermarkPredicate(countSql, watermarkFilter, false);
-    String filteredSampleSql = injectWatermarkPredicate(sampleSql, watermarkFilter, true);
+    String filteredCountSql = injectWatermarkPredicate(countSql, watermark.sql(), false);
+    String filteredSampleSql = injectWatermarkPredicate(sampleSql, watermark.sql(), true);
 
-    List<SqlParam> updatedParams = new ArrayList<>(predicateParams.size() + 1);
+    List<SqlParam> updatedParams =
+        new ArrayList<>(predicateParams.size() + watermark.params().size());
     updatedParams.addAll(predicateParams);
-    updatedParams.add(SqlParam.ofTimestamp(changedSince));
+    updatedParams.addAll(watermark.params());
 
     return new Probe(
         filteredCountSql, filteredSampleSql, updatedParams, idColumns, observeColumnValue);

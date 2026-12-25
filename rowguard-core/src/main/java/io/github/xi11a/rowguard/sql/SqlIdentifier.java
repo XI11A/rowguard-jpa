@@ -1,5 +1,7 @@
 package io.github.xi11a.rowguard.sql;
 
+import io.github.xi11a.rowguard.dialect.PostgresDialect;
+
 /** Utility for quoting PostgreSQL identifiers safely. */
 public final class SqlIdentifier {
 
@@ -13,13 +15,7 @@ public final class SqlIdentifier {
    * @return safely double-quoted identifier
    */
   public static String quote(String identifier) {
-    if (identifier == null || identifier.isBlank()) {
-      throw new IllegalArgumentException("SQL identifier must not be blank");
-    }
-    if (identifier.indexOf('\0') >= 0) {
-      throw new IllegalArgumentException("SQL identifier must not contain NUL bytes");
-    }
-    return '"' + identifier.replace("\"", "\"\"") + '"';
+    return PostgresDialect.INSTANCE.quoteIdentifier(identifier);
   }
 
   /**
@@ -30,6 +26,6 @@ public final class SqlIdentifier {
    * @return qualified, quoted table reference
    */
   public static String qualifiedTable(String schema, String table) {
-    return quote(schema) + "." + quote(table);
+    return PostgresDialect.INSTANCE.qualifiedTable(schema, table);
   }
 }

@@ -6,7 +6,6 @@ import io.github.xi11a.rowguard.model.JavaKind;
 import io.github.xi11a.rowguard.model.Severity;
 import io.github.xi11a.rowguard.sql.SchemaIntrospector.ColumnMetadata;
 import io.github.xi11a.rowguard.sql.SqlIdentifier;
-import java.util.List;
 
 /**
  * {@code RG005}: Detects string values whose character length exceeds the explicitly declared
@@ -48,7 +47,13 @@ public final class StringExceedsLengthRule implements Rule {
 
   @Override
   public String checkTypeCompatibility(ColumnMapping column, ColumnMetadata dbColumn) {
-    if (dbColumn.isNumeric()) {
+    return checkTypeCompatibility(column, dbColumn, RuleContext.defaults());
+  }
+
+  @Override
+  public String checkTypeCompatibility(
+      ColumnMapping column, ColumnMetadata dbColumn, RuleContext context) {
+    if (context.dialect().isNumericType(dbColumn)) {
       return "Column "
           + dbColumn.name()
           + " has numeric database type '"
@@ -70,16 +75,18 @@ public final class StringExceedsLengthRule implements Rule {
     if (maxLength == null) {
       throw new IllegalStateException("RG005 cannot build probe without an effective length");
     }
-    String quotedCol = SqlIdentifier.quote(dbColumnName);
-    String predicate = "char_length(" + quotedCol + ") > ?";
-    String selectPreview = "left(" + quotedCol + ", 80)";
+    var dialect = context.dialect();
+    String quotedCol = dialect.quoteIdentifier(dbColumnName);
+    var fragment = dialect.stringExceedsLengthPredicate(quotedCol, maxLength);
+    String selectPreview = dialect.stringPreviewExpr(quotedCol, 80);
     return Probe.of(
+        dialect,
         schema,
         table,
         entity.idColumns(),
         selectPreview,
-        predicate,
-        List.of(SqlParam.ofInt(maxLength)));
+        fragment.sql(),
+        fragment.params());
   }
 
   @Override

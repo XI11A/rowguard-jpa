@@ -6,7 +6,6 @@ import io.github.xi11a.rowguard.model.Severity;
 import io.github.xi11a.rowguard.sql.SchemaIntrospector.ColumnMetadata;
 import io.github.xi11a.rowguard.sql.SqlIdentifier;
 import java.math.BigDecimal;
-import java.util.List;
 import java.util.Map;
 
 /**
@@ -84,7 +83,13 @@ public final class NumericOverflowRule implements Rule {
 
   @Override
   public String checkTypeCompatibility(ColumnMapping column, ColumnMetadata dbColumn) {
-    if (!dbColumn.isNumeric()) {
+    return checkTypeCompatibility(column, dbColumn, RuleContext.defaults());
+  }
+
+  @Override
+  public String checkTypeCompatibility(
+      ColumnMapping column, ColumnMetadata dbColumn, RuleContext context) {
+    if (!context.dialect().isNumericType(dbColumn)) {
       return "Column "
           + dbColumn.name()
           + " has non-numeric database type '"
@@ -109,16 +114,17 @@ public final class NumericOverflowRule implements Rule {
       throw new IllegalStateException(
           "RG006 cannot build probe for unsupported Java type: " + column.javaType());
     }
-    String quotedCol = SqlIdentifier.quote(dbColumnName);
-    String predicate =
-        quotedCol + " IS NOT NULL AND (" + quotedCol + " < ? OR " + quotedCol + " > ?)";
+    var dialect = context.dialect();
+    String quotedCol = dialect.quoteIdentifier(dbColumnName);
+    var fragment = dialect.numericOverflowPredicate(quotedCol, bounds.min(), bounds.max());
     return Probe.of(
+        dialect,
         schema,
         table,
         entity.idColumns(),
-        quotedCol + "::text",
-        predicate,
-        List.of(SqlParam.ofBigDecimal(bounds.min()), SqlParam.ofBigDecimal(bounds.max())));
+        dialect.castAsTextExpr(quotedCol),
+        fragment.sql(),
+        fragment.params());
   }
 
   @Override

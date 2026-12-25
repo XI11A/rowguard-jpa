@@ -5,7 +5,6 @@ import io.github.xi11a.rowguard.model.EntityMapping;
 import io.github.xi11a.rowguard.model.Severity;
 import io.github.xi11a.rowguard.sql.SchemaIntrospector.ColumnMetadata;
 import io.github.xi11a.rowguard.sql.SqlIdentifier;
-import java.util.List;
 import java.util.Map;
 
 /**
@@ -56,16 +55,13 @@ public final class InvalidTemporalFormatRule implements Rule {
 
   @Override
   public String checkTypeCompatibility(ColumnMapping column, ColumnMetadata dbColumn) {
-    if (dbColumn.isNumeric()) {
-      return "Column "
-          + dbColumn.name()
-          + " has numeric database type '"
-          + dbColumn.dataType()
-          + "' but is mapped as temporal '"
-          + column.javaType()
-          + "'; skipping RG008.";
-    }
-    return null;
+    return checkTypeCompatibility(column, dbColumn, RuleContext.defaults());
+  }
+
+  @Override
+  public String checkTypeCompatibility(
+      ColumnMapping column, ColumnMetadata dbColumn, RuleContext context) {
+    return context.dialect().checkTemporalCompatibility(column, dbColumn);
   }
 
   @Override
@@ -76,21 +72,17 @@ public final class InvalidTemporalFormatRule implements Rule {
       String table,
       String dbColumnName,
       RuleContext context) {
-    String pgTargetType = PG_TYPE_BY_JAVA_TYPE.get(column.javaType());
-    if (pgTargetType == null) {
-      throw new IllegalStateException(
-          "RG008 cannot build probe for unsupported temporal type: " + column.javaType());
-    }
-    String quotedCol = SqlIdentifier.quote(dbColumnName);
-    String expr = quotedCol + "::text";
-    String predicate = quotedCol + " IS NOT NULL AND NOT pg_input_is_valid(" + expr + ", ?)";
+    var dialect = context.dialect();
+    String quotedCol = dialect.quoteIdentifier(dbColumnName);
+    var fragment = dialect.invalidTemporalPredicate(quotedCol, column.javaType());
     return Probe.of(
+        dialect,
         schema,
         table,
         entity.idColumns(),
-        expr,
-        predicate,
-        List.of(SqlParam.ofString(pgTargetType)));
+        dialect.castAsTextExpr(quotedCol),
+        fragment.sql(),
+        fragment.params());
   }
 
   @Override

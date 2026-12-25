@@ -1,5 +1,6 @@
 package io.github.xi11a.rowguard;
 
+import io.github.xi11a.rowguard.dialect.DbDialect;
 import io.github.xi11a.rowguard.engine.IncrementalConfig;
 import io.github.xi11a.rowguard.engine.RuleEngine;
 import io.github.xi11a.rowguard.mapping.EntityScanner;
@@ -27,10 +28,7 @@ import java.util.Map;
 import java.util.Objects;
 import javax.sql.DataSource;
 
-/**
- * Main library entry point for scanning a PostgreSQL database against JPA/Hibernate entity
- * mappings.
- */
+/** Main library entry point for scanning a database against JPA/Hibernate entity mappings. */
 public final class RowGuard {
 
   private final List<Class<?>> entityClasses;
@@ -48,6 +46,7 @@ public final class RowGuard {
   private final boolean assumeDefaultLength;
   private final boolean redactValues;
   private final IncrementalConfig incrementalConfig;
+  private final DbDialect dialect;
   private final MappingExtractor mappingExtractor;
   private final RuleEngine ruleEngine;
 
@@ -76,6 +75,7 @@ public final class RowGuard {
       throw new IllegalStateException(
           "watermarkColumn must be configured when changedSince is set");
     }
+    this.dialect = builder.dialect;
     this.mappingExtractor =
         builder.mappingExtractor == null
             ? new HibernateMappingExtractor()
@@ -96,11 +96,12 @@ public final class RowGuard {
    * Executes the read-only database scan and returns the structured {@link ScanResult}.
    *
    * @return scan result
-   * @throws ScanException if scanning entity paths or querying PostgreSQL fails
+   * @throws ScanException if scanning entity paths or querying the database fails
    */
   public ScanResult scan() {
+    String hibernateDialect = dialect == null ? null : dialect.hibernateDialectClassName();
     MappingExtractionOptions extractionOptions =
-        new MappingExtractionOptions(namingStrategy, schema, hibernateProperties);
+        new MappingExtractionOptions(namingStrategy, schema, hibernateProperties, hibernateDialect);
 
     ExtractionResult extractionResult;
     if (!scanPaths.isEmpty()) {
@@ -117,7 +118,8 @@ public final class RowGuard {
     }
 
     ExtractionResult filtered = filterExclusions(extractionResult);
-    RuleContext context = new RuleContext(assumeDefaultLength, maxFindingsPerRule, redactValues);
+    RuleContext context =
+        new RuleContext(assumeDefaultLength, maxFindingsPerRule, redactValues, dialect);
 
     try {
       return ruleEngine.execute(
@@ -128,7 +130,8 @@ public final class RowGuard {
           context,
           statementTimeoutSeconds,
           resolveToolVersion(),
-          incrementalConfig);
+          incrementalConfig,
+          dialect);
     } catch (SQLException e) {
       throw new ScanException("Database scan failed: " + e.getMessage(), e);
     }
@@ -176,7 +179,7 @@ public final class RowGuard {
   private static String resolveToolVersion() {
     Package pkg = RowGuard.class.getPackage();
     String impl = pkg == null ? null : pkg.getImplementationVersion();
-    return impl == null || impl.isBlank() ? "0.8.0" : impl;
+    return impl == null || impl.isBlank() ? "0.9.0-SNAPSHOT" : impl;
   }
 
   /** Runtime exception thrown when entity loading or database scanning fails. */
@@ -209,6 +212,7 @@ public final class RowGuard {
     private Instant changedSince;
     private String watermarkColumn;
     private final Map<String, String> tableWatermarkColumns = new LinkedHashMap<>();
+    private DbDialect dialect;
     private MappingExtractor mappingExtractor;
 
     private Builder() {}
@@ -342,6 +346,12 @@ public final class RowGuard {
         throw new IllegalArgumentException("watermark column must not be blank");
       }
       this.tableWatermarkColumns.put(entityOrTable.trim(), column.trim());
+      return this;
+    }
+
+    /** Sets the target database dialect explicitly (defaults to JDBC auto-detection). */
+    public Builder dialect(DbDialect dialect) {
+      this.dialect = dialect;
       return this;
     }
 

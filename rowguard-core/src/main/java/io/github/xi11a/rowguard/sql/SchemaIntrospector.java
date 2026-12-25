@@ -1,5 +1,7 @@
 package io.github.xi11a.rowguard.sql;
 
+import io.github.xi11a.rowguard.dialect.DbDialect;
+import io.github.xi11a.rowguard.dialect.PostgresDialect;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -9,72 +11,54 @@ import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Set;
 
 /**
- * Validates mapped tables and columns against PostgreSQL {@code information_schema.columns} using
+ * Validates mapped tables and columns against {@code information_schema.columns} using
  * parameterized {@code SELECT} queries.
  */
 public final class SchemaIntrospector {
 
-  private static final String COLUMNS_QUERY =
-      "SELECT column_name, data_type, udt_name "
-          + "FROM information_schema.columns "
-          + "WHERE table_schema = ? AND table_name = ? "
-          + "ORDER BY ordinal_position";
+  private final DbDialect dialect;
 
-  private static final Set<String> NUMERIC_DATA_TYPES =
-      Set.of(
-          "smallint",
-          "integer",
-          "bigint",
-          "numeric",
-          "decimal",
-          "real",
-          "double precision",
-          "smallserial",
-          "serial",
-          "bigserial");
+  /** Creates a {@link SchemaIntrospector} using {@link PostgresDialect#INSTANCE}. */
+  public SchemaIntrospector() {
+    this(PostgresDialect.INSTANCE);
+  }
 
-  private static final Set<String> NUMERIC_UDT_NAMES =
-      Set.of("int2", "int4", "int8", "numeric", "float4", "float8");
-
-  private static final Set<String> TEMPORAL_WATERMARK_DATA_TYPES =
-      Set.of("timestamp without time zone", "timestamp with time zone", "date");
-
-  private static final Set<String> TEMPORAL_WATERMARK_UDT_NAMES =
-      Set.of("timestamp", "timestamptz", "date");
+  /**
+   * Creates a {@link SchemaIntrospector} for {@code dialect}.
+   *
+   * @param dialect active database SQL dialect
+   */
+  public SchemaIntrospector(DbDialect dialect) {
+    this.dialect = Objects.requireNonNull(dialect, "dialect must not be null");
+  }
 
   /**
    * Metadata for a single column discovered in {@code information_schema.columns}.
    *
-   * @param name exact column name in PostgreSQL
-   * @param dataType PostgreSQL {@code data_type}
-   * @param udtName PostgreSQL {@code udt_name}
+   * @param name exact column name in the database
+   * @param dataType database {@code data_type}
+   * @param udtName database {@code udt_name} (or extended type metadata)
    */
   public record ColumnMetadata(String name, String dataType, String udtName) {
 
-    /** Returns {@code true} if the PostgreSQL column type is numeric. */
+    /** Returns {@code true} if the column type is numeric under PostgreSQL rules. */
     public boolean isNumeric() {
-      String dt = dataType == null ? "" : dataType.toLowerCase(Locale.ROOT);
-      String udt = udtName == null ? "" : udtName.toLowerCase(Locale.ROOT);
-      return NUMERIC_DATA_TYPES.contains(dt) || NUMERIC_UDT_NAMES.contains(udt);
+      return PostgresDialect.INSTANCE.isNumericType(this);
     }
 
-    /** Returns {@code true} if the PostgreSQL column is a user-defined (e.g. native enum) type. */
+    /** Returns {@code true} if the column is a user-defined (e.g. native enum) type. */
     public boolean isUserDefined() {
-      return "user-defined".equalsIgnoreCase(dataType);
+      return PostgresDialect.INSTANCE.isUserDefinedEnumType(this);
     }
 
     /**
-     * Returns {@code true} if the PostgreSQL column type is a date or timestamp suitable for {@code
+     * Returns {@code true} if the column type is a date or timestamp suitable for {@code
      * --changed-since} watermark filtering.
      */
     public boolean isTemporalWatermark() {
-      String dt = dataType == null ? "" : dataType.toLowerCase(Locale.ROOT);
-      String udt = udtName == null ? "" : udtName.toLowerCase(Locale.ROOT);
-      return TEMPORAL_WATERMARK_DATA_TYPES.contains(dt)
-          || TEMPORAL_WATERMARK_UDT_NAMES.contains(udt);
+      return PostgresDialect.INSTANCE.isTemporalWatermarkType(this);
     }
   }
 
@@ -137,7 +121,7 @@ public final class SchemaIntrospector {
     Objects.requireNonNull(schema, "schema must not be null");
     Objects.requireNonNull(table, "table must not be null");
 
-    String sql = SqlGuard.check(COLUMNS_QUERY);
+    String sql = SqlGuard.check(dialect.informationSchemaColumnsQuery());
     Map<String, ColumnMetadata> cols = new LinkedHashMap<>();
     try (PreparedStatement stmt = connection.prepareStatement(sql)) {
       stmt.setString(1, schema);

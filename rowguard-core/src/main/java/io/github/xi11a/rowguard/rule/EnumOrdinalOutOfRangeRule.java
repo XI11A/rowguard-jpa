@@ -7,7 +7,6 @@ import io.github.xi11a.rowguard.model.JavaKind;
 import io.github.xi11a.rowguard.model.Severity;
 import io.github.xi11a.rowguard.sql.SchemaIntrospector.ColumnMetadata;
 import io.github.xi11a.rowguard.sql.SqlIdentifier;
-import java.util.List;
 
 /**
  * {@code RG002}: Detects rows with numeric ordinals {@code < 0} or {@code >= constants.size()} for
@@ -45,7 +44,13 @@ public final class EnumOrdinalOutOfRangeRule implements Rule {
 
   @Override
   public String checkTypeCompatibility(ColumnMapping column, ColumnMetadata dbColumn) {
-    if (!dbColumn.isNumeric()) {
+    return checkTypeCompatibility(column, dbColumn, RuleContext.defaults());
+  }
+
+  @Override
+  public String checkTypeCompatibility(
+      ColumnMapping column, ColumnMetadata dbColumn, RuleContext context) {
+    if (!context.dialect().isNumericType(dbColumn)) {
       return "Column "
           + dbColumn.name()
           + " has non-numeric database type '"
@@ -63,16 +68,18 @@ public final class EnumOrdinalOutOfRangeRule implements Rule {
       String table,
       String dbColumnName,
       RuleContext context) {
-    String quotedCol = SqlIdentifier.quote(dbColumnName);
-    String predicate =
-        quotedCol + " IS NOT NULL AND (" + quotedCol + " < 0 OR " + quotedCol + " >= ?)";
+    var dialect = context.dialect();
+    String quotedCol = dialect.quoteIdentifier(dbColumnName);
+    var fragment =
+        dialect.enumOrdinalOutOfRangePredicate(quotedCol, column.enumMapping().constants().size());
     return Probe.of(
+        dialect,
         schema,
         table,
         entity.idColumns(),
-        quotedCol + "::text",
-        predicate,
-        List.of(SqlParam.ofInt(column.enumMapping().constants().size())));
+        dialect.castAsTextExpr(quotedCol),
+        fragment.sql(),
+        fragment.params());
   }
 
   @Override
