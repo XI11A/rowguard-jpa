@@ -1,0 +1,15 @@
+cff-version: 1.2.0
+title: rowguard-jpa
+message: "If you use rowguard-jpa in your work, please cite it using the metadata from this file."
+type: software
+authors:
+  - given-names: Nivash
+    family-names: Chandran
+    alias: XI11A
+    email: nivash77.n7@gmail.com
+    website: https://nivash.eu.org
+repository-code: https://github.com/xi11a/rowguard-jpa
+url: https://github.com/xi11a/rowguard-jpa
+license: Apache-2.0
+version: 2.0.0
+date-released: 2026-12-25

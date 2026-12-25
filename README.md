@@ -155,6 +155,13 @@ Or expose a read-only Spring Boot Actuator endpoint (`/actuator/rowguard`) via `
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for pipeline design and worked rule-authoring steps, and [CONTRIBUTING.md](CONTRIBUTING.md) for build, formatting, and release instructions.
 
+## Author
+
+**Nivash Chandran** (`@XI11A`) — Software Engineer
+
+- GitHub: [github.com/XI11A](https://github.com/XI11A)
+- Website: [nivash.eu.org](https://nivash.eu.org)
+
 ## License
 
 Apache License 2.0 — see [LICENSE](LICENSE).
