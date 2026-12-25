@@ -10,6 +10,9 @@ target/
 # Node / UI
 rowguard-report-ui/node_modules/
 rowguard-report-ui/dist/
+docs-site/node_modules/
+docs-site/dist/
+docs-site/dist-ssr/
 npm-debug.log*
 
 # IDEs & OS
@@ -25,11 +28,15 @@ Thumbs.db
 # Local reports / scratch
 *.html
 !rowguard-report-ui/index.html
+!docs-site/index.html
 !docs/**/*.html
 !rowguard-core/src/main/resources/report/template.html
 *.json
 !package.json
 !package-lock.json
 !tsconfig.json
+!docs-site/tsconfig.app.json
+!docs-site/tsconfig.node.json
+!docs-site/.oxlintrc.json
 !docs/assets/sample-result.json
 !rowguard-report-ui/fixtures/*.json
