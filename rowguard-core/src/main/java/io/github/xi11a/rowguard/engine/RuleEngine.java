@@ -224,7 +224,7 @@ public final class RuleEngine {
     long durationMs = Math.max(0L, Duration.between(startedAt, finishedAt).toMillis());
     Meta meta =
         new Meta(
-            nonNull(toolVersion, "0.4.0-SNAPSHOT"),
+            nonNull(toolVersion, "0.4.0"),
             startedAt,
             finishedAt,
             durationMs,
