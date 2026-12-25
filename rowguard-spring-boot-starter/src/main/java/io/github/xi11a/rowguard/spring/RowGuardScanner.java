@@ -123,6 +123,9 @@ public class RowGuardScanner {
     for (String glob : properties.getExcludeTables()) {
       builder.excludeTable(glob);
     }
+    for (String glob : properties.getExcludeColumns()) {
+      builder.excludeColumn(glob);
+    }
 
     return builder.build().scan();
   }

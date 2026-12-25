@@ -1,6 +1,9 @@
 package io.github.xi11a.rowguard.maven;
 
+import com.mysql.cj.jdbc.MysqlDataSource;
 import io.github.xi11a.rowguard.RowGuard;
+import io.github.xi11a.rowguard.dialect.DbDialect;
+import io.github.xi11a.rowguard.dialect.DialectRegistry;
 import io.github.xi11a.rowguard.mapping.NamingStrategyOption;
 import io.github.xi11a.rowguard.model.ColumnSummary;
 import io.github.xi11a.rowguard.model.ScanResult;
@@ -15,6 +18,7 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.sql.SQLException;
 import java.time.Instant;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
@@ -27,6 +31,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.function.Function;
+import javax.sql.DataSource;
 import org.apache.maven.artifact.DependencyResolutionRequiredException;
 import org.apache.maven.plugin.AbstractMojo;
 import org.apache.maven.plugin.MojoExecutionException;
@@ -36,11 +41,12 @@ import org.apache.maven.plugins.annotations.Mojo;
 import org.apache.maven.plugins.annotations.Parameter;
 import org.apache.maven.plugins.annotations.ResolutionScope;
 import org.apache.maven.project.MavenProject;
+import org.mariadb.jdbc.MariaDbDataSource;
 import org.postgresql.ds.PGSimpleDataSource;
 
 /**
- * Maven goal ({@code rowguard:scan}) that validates PostgreSQL rows against compiled JPA/Hibernate
- * entities during the {@code verify} phase.
+ * Maven goal ({@code rowguard:scan}) that validates PostgreSQL, MySQL, or MariaDB rows against
+ * compiled JPA/Hibernate entities during the {@code verify} phase.
  */
 @Mojo(
     name = "scan",
@@ -72,8 +78,8 @@ public class RowGuardScanMojo extends AbstractMojo {
   @Parameter(property = "rowguard.password")
   String password;
 
-  @Parameter(property = "rowguard.schema", defaultValue = "public")
-  String schema = "public";
+  @Parameter(property = "rowguard.schema")
+  String schema;
 
   @Parameter(property = "rowguard.namingStrategy", defaultValue = "spring")
   String namingStrategy = "spring";
@@ -141,9 +147,14 @@ public class RowGuardScanMojo extends AbstractMojo {
 
     String resolvedPassword = null;
     try {
-      if (jdbcUrl == null || !jdbcUrl.startsWith("jdbc:postgresql:")) {
+      DbDialect dialect;
+      try {
+        dialect = DialectRegistry.forJdbcUrl(jdbcUrl);
+      } catch (IllegalArgumentException | UnsupportedOperationException ex) {
         throw new IllegalArgumentException(
-            "jdbcUrl must be a PostgreSQL JDBC URL starting with 'jdbc:postgresql:'.");
+            "jdbcUrl must use a supported dialect (jdbc:postgresql:, jdbc:mysql:, or jdbc:mariadb:): "
+                + ex.getMessage(),
+            ex);
       }
       if (user == null || user.isBlank()) {
         throw new IllegalArgumentException("user must not be blank.");
@@ -178,16 +189,14 @@ public class RowGuardScanMojo extends AbstractMojo {
           MavenCredentialSupport.resolvePassword(
               passwordEnv, pwFilePath, password, envLookup, msg -> getLog().warn(msg));
 
-      PGSimpleDataSource dataSource = new PGSimpleDataSource();
-      dataSource.setUrl(jdbcUrl);
-      dataSource.setUser(user);
-      dataSource.setPassword(resolvedPassword);
+      DataSource dataSource = createDataSource(dialect, jdbcUrl, user, resolvedPassword);
 
       RowGuard.Builder builder =
           RowGuard.builder()
               .scanPaths(scanPaths)
               .extraClasspath(extraClasspath)
               .dataSource(dataSource)
+              .dialect(dialect)
               .schema(schema)
               .namingStrategy(namingOption)
               .rules(enabledRules)
@@ -270,7 +279,7 @@ public class RowGuardScanMojo extends AbstractMojo {
     } catch (IllegalArgumentException | DependencyResolutionRequiredException ex) {
       throw new MojoExecutionException(
           MavenCredentialSupport.sanitizeMessage(ex.getMessage(), resolvedPassword), ex);
-    } catch (IOException | RuntimeException | LinkageError ex) {
+    } catch (IOException | SQLException | RuntimeException | LinkageError ex) {
       throw new MojoExecutionException(
           MavenCredentialSupport.sanitizeMessage(
               "rowguard:scan failed for "
@@ -362,6 +371,33 @@ public class RowGuardScanMojo extends AbstractMojo {
           "rules must list at least one rule ID, 'default', or 'all'.");
     }
     return Rules.byIds(ids);
+  }
+
+  private static DataSource createDataSource(
+      DbDialect dialect, String url, String username, String secret) throws SQLException {
+    return switch (dialect.id()) {
+      case POSTGRESQL -> {
+        PGSimpleDataSource ds = new PGSimpleDataSource();
+        ds.setUrl(url);
+        ds.setUser(username);
+        ds.setPassword(secret);
+        yield ds;
+      }
+      case MYSQL -> {
+        MysqlDataSource ds = new MysqlDataSource();
+        ds.setURL(url);
+        ds.setUser(username);
+        ds.setPassword(secret);
+        yield ds;
+      }
+      case MARIADB -> {
+        MariaDbDataSource ds = new MariaDbDataSource();
+        ds.setUrl(url);
+        ds.setUser(username);
+        ds.setPassword(secret);
+        yield ds;
+      }
+    };
   }
 
   private enum FailOnThreshold {

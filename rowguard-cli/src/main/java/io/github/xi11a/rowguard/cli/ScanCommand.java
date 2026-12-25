@@ -1,7 +1,10 @@
 package io.github.xi11a.rowguard.cli;
 
+import com.mysql.cj.jdbc.MysqlDataSource;
 import io.github.xi11a.rowguard.RowGuard;
 import io.github.xi11a.rowguard.cli.RowGuardCli.RuntimeFailureException;
+import io.github.xi11a.rowguard.dialect.DbDialect;
+import io.github.xi11a.rowguard.dialect.DialectRegistry;
 import io.github.xi11a.rowguard.mapping.NamingStrategyOption;
 import io.github.xi11a.rowguard.model.ScanResult;
 import io.github.xi11a.rowguard.model.Severity;
@@ -14,6 +17,7 @@ import io.github.xi11a.rowguard.rule.Rules;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.nio.file.Path;
+import java.sql.SQLException;
 import java.time.Instant;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
@@ -25,6 +29,8 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.Callable;
 import java.util.function.Function;
+import javax.sql.DataSource;
+import org.mariadb.jdbc.MariaDbDataSource;
 import org.postgresql.ds.PGSimpleDataSource;
 import picocli.CommandLine.Command;
 import picocli.CommandLine.ExitCode;
@@ -34,13 +40,13 @@ import picocli.CommandLine.ParameterException;
 import picocli.CommandLine.Spec;
 
 /**
- * Scans a PostgreSQL database against compiled JPA/Hibernate entity classes and emits console,
- * JSON, and/or HTML reports.
+ * Scans a PostgreSQL, MySQL, or MariaDB database against compiled JPA/Hibernate entity classes and
+ * emits console, JSON, and/or HTML reports.
  */
 @Command(
     name = "scan",
     mixinStandardHelpOptions = true,
-    description = "Scan PostgreSQL rows against JPA/Hibernate entity mappings.")
+    description = "Scan database rows against JPA/Hibernate entity mappings.")
 public final class ScanCommand implements Callable<Integer> {
 
   enum FailOn {
@@ -91,7 +97,8 @@ public final class ScanCommand implements Callable<Integer> {
   @Option(
       names = "--jdbc-url",
       paramLabel = "<url>",
-      description = "PostgreSQL JDBC URL (for example jdbc:postgresql://localhost:5432/db).")
+      description =
+          "Database JDBC URL (jdbc:postgresql://..., jdbc:mysql://..., or jdbc:mariadb://...).")
   private String jdbcUrl;
 
   @Option(
@@ -120,11 +127,10 @@ public final class ScanCommand implements Callable<Integer> {
 
   @Option(
       names = "--schema",
-      defaultValue = "public",
       paramLabel = "<name>",
       description =
-          "Default PostgreSQL schema when an entity omits @Table(schema). Default: ${DEFAULT-VALUE}.")
-  private String schema = "public";
+          "Default schema or catalog when an entity omits @Table(schema) (auto-detected per dialect when omitted).")
+  private String schema;
 
   @Option(
       names = "--naming-strategy",
@@ -253,9 +259,11 @@ public final class ScanCommand implements Callable<Integer> {
     Instant changedSinceInstant = null;
     WatermarkSpec watermarkSpec;
     String resolvedPassword;
+    DbDialect dialect;
 
     try {
-      applyConfigFile(CliConfigFile.load(configPath), spec.commandLine().getParseResult());
+      CliConfigFile configFile = CliConfigFile.load(configPath);
+      applyConfigFile(configFile, spec.commandLine().getParseResult());
       if (classes == null || classes.isEmpty()) {
         throw new IllegalArgumentException(
             "Missing required option '--classes' (supply on CLI or via --config).");
@@ -263,9 +271,13 @@ public final class ScanCommand implements Callable<Integer> {
       if (quiet && verbose) {
         throw new IllegalArgumentException("--quiet and --verbose cannot be used together.");
       }
-      if (jdbcUrl == null || !jdbcUrl.startsWith("jdbc:postgresql:")) {
+      try {
+        dialect = DialectRegistry.forJdbcUrl(jdbcUrl);
+      } catch (IllegalArgumentException | UnsupportedOperationException ex) {
         throw new IllegalArgumentException(
-            "--jdbc-url must be a PostgreSQL JDBC URL starting with 'jdbc:postgresql:'.");
+            "--jdbc-url must use a supported dialect (jdbc:postgresql:, jdbc:mysql:, or jdbc:mariadb:): "
+                + ex.getMessage(),
+            ex);
       }
       if (user == null || user.isBlank()) {
         throw new IllegalArgumentException("--user must not be blank.");
@@ -301,7 +313,7 @@ public final class ScanCommand implements Callable<Integer> {
       enabledRules = parseRules(rulesOption);
       namingOption = NamingStrategyOption.parse(namingStrategy);
       Map<String, String> mergedHibernateProps =
-          new LinkedHashMap<>(CliConfigFile.load(configPath).hibernateProperties());
+          new LinkedHashMap<>(configFile.hibernateProperties());
       mergedHibernateProps.putAll(parseHibernateProperties(hibernateProperties));
       parsedHibernateProps = mergedHibernateProps;
       resolvedPassword =
@@ -312,16 +324,14 @@ public final class ScanCommand implements Callable<Integer> {
 
     ScanResult result;
     try {
-      PGSimpleDataSource dataSource = new PGSimpleDataSource();
-      dataSource.setUrl(jdbcUrl);
-      dataSource.setUser(user);
-      dataSource.setPassword(resolvedPassword);
+      DataSource dataSource = createDataSource(dialect, jdbcUrl, user, resolvedPassword);
 
       RowGuard.Builder builder =
           RowGuard.builder()
               .scanPaths(classes)
               .extraClasspath(classpath)
               .dataSource(dataSource)
+              .dialect(dialect)
               .schema(schema)
               .namingStrategy(namingOption)
               .rules(enabledRules)
@@ -355,7 +365,7 @@ public final class ScanCommand implements Callable<Integer> {
       }
 
       result = builder.build().scan();
-    } catch (RuntimeException | LinkageError ex) {
+    } catch (SQLException | RuntimeException | LinkageError ex) {
       throw new RuntimeFailureException(
           JdbcUrlSanitizer.sanitizeMessage(
               "Scan failed for " + JdbcUrlSanitizer.sanitizeUrl(jdbcUrl) + ": " + ex.getMessage(),
@@ -554,6 +564,33 @@ public final class ScanCommand implements Callable<Integer> {
     if (!parseResult.hasMatchedOption("--verbose")) {
       this.verbose = config.booleanValue("verbose", this.verbose);
     }
+  }
+
+  private static DataSource createDataSource(
+      DbDialect dialect, String url, String username, String secret) throws SQLException {
+    return switch (dialect.id()) {
+      case POSTGRESQL -> {
+        PGSimpleDataSource ds = new PGSimpleDataSource();
+        ds.setUrl(url);
+        ds.setUser(username);
+        ds.setPassword(secret);
+        yield ds;
+      }
+      case MYSQL -> {
+        MysqlDataSource ds = new MysqlDataSource();
+        ds.setURL(url);
+        ds.setUser(username);
+        ds.setPassword(secret);
+        yield ds;
+      }
+      case MARIADB -> {
+        MariaDbDataSource ds = new MariaDbDataSource();
+        ds.setUrl(url);
+        ds.setUser(username);
+        ds.setPassword(secret);
+        yield ds;
+      }
+    };
   }
 
   private record WatermarkSpec(String defaultColumn, Map<String, String> tableOverrides) {}

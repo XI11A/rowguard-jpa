@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- M18 multi-DB ecosystem integration: multi-DB `DataSource` and `DbDialect` routing across `rowguard-cli` (`ScanCommand`) and `rowguard-maven-plugin` (`RowGuardScanMojo`) with bundled `mysql-connector-j` & `mariadb-java-client`, auto-resolved default schema/catalog across CLI, Mojo, and `rowguard-spring-boot-starter` (`RowGuardProperties` + `excludeColumns`), `RG006`–`RG010` severity fallback parity in `rowguard-report-ui`, `rowguard-demo/seed-mysql.sql` + Compose `mysql`/`mariadb` profiles, and end-to-end CLI MySQL 8.4 + Mojo MariaDB 11.4 Testcontainers ITs.
+
 ## [2.0.0-alpha.1] - 2026-12-25
 
 ### Added

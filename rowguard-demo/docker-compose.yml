@@ -15,3 +15,41 @@ services:
       interval: 2s
       timeout: 5s
       retries: 15
+
+  mysql:
+    profiles: ["mysql"]
+    image: mysql:8.4
+    container_name: rowguard-demo-mysql
+    environment:
+      MYSQL_DATABASE: rowguard_demo
+      MYSQL_USER: rowguard_admin
+      MYSQL_PASSWORD: rowguard_admin
+      MYSQL_ROOT_PASSWORD: rowguard_root
+    ports:
+      - "3306:3306"
+    volumes:
+      - ./seed-mysql.sql:/docker-entrypoint-initdb.d/01-seed.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -uroot -prowguard_root --silent"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+
+  mariadb:
+    profiles: ["mariadb"]
+    image: mariadb:11.4
+    container_name: rowguard-demo-mariadb
+    environment:
+      MARIADB_DATABASE: rowguard_demo
+      MARIADB_USER: rowguard_admin
+      MARIADB_PASSWORD: rowguard_admin
+      MARIADB_ROOT_PASSWORD: rowguard_root
+    ports:
+      - "3307:3306"
+    volumes:
+      - ./seed-mysql.sql:/docker-entrypoint-initdb.d/01-seed.sql:ro
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
