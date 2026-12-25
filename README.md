@@ -2,10 +2,13 @@
 
 [![CI](https://github.com/xi11a/rowguard-jpa/actions/workflows/ci.yml/badge.svg)](https://github.com/xi11a/rowguard-jpa/actions/workflows/ci.yml)
 [![CodeQL](https://github.com/xi11a/rowguard-jpa/actions/workflows/codeql.yml/badge.svg)](https://github.com/xi11a/rowguard-jpa/actions/workflows/codeql.yml)
+[![Docs](https://img.shields.io/badge/Docs-GitHub_Pages-0f766e.svg)](https://xi11a.github.io/rowguard-jpa/)
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 [![Java](https://img.shields.io/badge/Java-21%2B-orange.svg)](https://adoptium.net/)
 
 A read-only scanner that checks the **real rows in your PostgreSQL, MySQL, or MariaDB database** against your **JPA/Hibernate entity mappings** and reports the rows that would crash or misbehave when the application loads them — before production finds them for you.
+
+Full documentation (rules, CLI, Java/Spring/Maven APIs, and workarounds): **[xi11a.github.io/rowguard-jpa](https://xi11a.github.io/rowguard-jpa/)**
 
 ![rowguard-jpa interactive HTML report demo](docs/assets/demo.gif)
 
