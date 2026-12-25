@@ -6,21 +6,60 @@ COMPOSE_FILE="${ROOT_DIR}/rowguard-demo/docker-compose.yml"
 REPORT_HTML="${ROOT_DIR}/target/demo-report.html"
 REPORT_JSON="${ROOT_DIR}/target/demo-report.json"
 
-echo "Starting PostgreSQL demo database..."
-docker compose -f "${COMPOSE_FILE}" up -d
+DB_ENGINE="${ROWGUARD_DEMO_DB:-postgres}"
+if [ "${1:-}" = "--db" ] && [ -n "${2:-}" ]; then
+  DB_ENGINE="$2"
+fi
 
-echo "Waiting for PostgreSQL to become ready..."
+case "${DB_ENGINE}" in
+  postgres)
+    SERVICE="postgres"
+    JDBC_URL="jdbc:postgresql://localhost:5432/rowguard_demo"
+    COMPOSE_ARGS=()
+    ;;
+  mysql)
+    SERVICE="mysql"
+    JDBC_URL="jdbc:mysql://localhost:3306/rowguard_demo"
+    COMPOSE_ARGS=(--profile mysql)
+    ;;
+  mariadb)
+    SERVICE="mariadb"
+    JDBC_URL="jdbc:mariadb://localhost:3307/rowguard_demo"
+    COMPOSE_ARGS=(--profile mariadb)
+    ;;
+  *)
+    echo "Unsupported demo database '${DB_ENGINE}'. Expected: postgres, mysql, or mariadb." >&2
+    exit 2
+    ;;
+esac
+
+echo "Starting ${DB_ENGINE} demo database..."
+docker compose -f "${COMPOSE_FILE}" "${COMPOSE_ARGS[@]}" up -d "${SERVICE}"
+
+echo "Waiting for ${DB_ENGINE} to become ready..."
 ready=0
-for _ in $(seq 1 30); do
-  if docker compose -f "${COMPOSE_FILE}" exec -T postgres pg_isready -U rowguard_admin -d rowguard_demo >/dev/null 2>&1; then
-    ready=1
-    break
+for _ in $(seq 1 40); do
+  if [ "${DB_ENGINE}" = "postgres" ]; then
+    if docker compose -f "${COMPOSE_FILE}" exec -T postgres pg_isready -U rowguard_admin -d rowguard_demo >/dev/null 2>&1; then
+      ready=1
+      break
+    fi
+  elif [ "${DB_ENGINE}" = "mysql" ]; then
+    if docker compose -f "${COMPOSE_FILE}" exec -T mysql mysqladmin ping -h localhost -uroot -prowguard_root --silent >/dev/null 2>&1; then
+      ready=1
+      break
+    fi
+  else
+    if docker compose -f "${COMPOSE_FILE}" exec -T mariadb healthcheck.sh --connect --innodb_initialized >/dev/null 2>&1; then
+      ready=1
+      break
+    fi
   fi
   sleep 2
 done
 
 if [ "${ready}" -ne 1 ]; then
-  echo "PostgreSQL demo database did not become ready in time." >&2
+  echo "${DB_ENGINE} demo database did not become ready in time." >&2
   exit 3
 fi
 
@@ -37,7 +76,7 @@ export ROWGUARD_DEMO_PASSWORD="${ROWGUARD_DEMO_PASSWORD:-rowguard_ro}"
 set +e
 "${ROOT_DIR}/bin/rowguard" scan \
   --classes "${ROOT_DIR}/rowguard-demo/target/classes" \
-  --jdbc-url "jdbc:postgresql://localhost:5432/rowguard_demo" \
+  --jdbc-url "${JDBC_URL}" \
   --user "rowguard_ro" \
   --password-env "ROWGUARD_DEMO_PASSWORD" \
   --report "${REPORT_HTML}" \

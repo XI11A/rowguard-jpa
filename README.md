@@ -5,7 +5,7 @@
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 [![Java](https://img.shields.io/badge/Java-21%2B-orange.svg)](https://adoptium.net/)
 
-A read-only scanner that checks the **real rows in your PostgreSQL database** against your **JPA/Hibernate entity mappings** and reports the rows that would crash or misbehave when the application loads them — before production finds them for you.
+A read-only scanner that checks the **real rows in your PostgreSQL, MySQL, or MariaDB database** against your **JPA/Hibernate entity mappings** and reports the rows that would crash or misbehave when the application loads them — before production finds them for you.
 
 ![rowguard-jpa HTML report](docs/assets/report-screenshot.png)
 
@@ -13,7 +13,7 @@ A read-only scanner that checks the **real rows in your PostgreSQL database** ag
 
 ## Why this exists
 
-Schema-drift tools compare table definitions to entity annotations, but production data still drifts independently. Legacy scripts write removed enum strings, omit `NOT NULL` behind primitive Java fields, or store text wider than `@Column(length = ...)`, causing runtime crashes months later when a specific row is loaded. `rowguard-jpa` pushes read-only `SELECT` checks directly into PostgreSQL from compiled entity classes so you find broken rows before Hibernate fails in production.
+Schema-drift tools compare table definitions to entity annotations, but production data still drifts independently. Legacy scripts write removed enum strings, omit `NOT NULL` behind primitive Java fields, or store text wider than `@Column(length = ...)`, causing runtime crashes months later when a specific row is loaded. `rowguard-jpa` pushes read-only `SELECT` checks directly into your database from compiled entity classes so you find broken rows before Hibernate fails in production.
 
 ## Quick start (Docker Compose demo in 4 commands)
 
@@ -30,12 +30,12 @@ ROWGUARD_DEMO_PASSWORD=rowguard_ro ./bin/rowguard scan \
   --report target/demo-report.html --json target/demo-report.json
 ```
 
-Or run `./run-demo.sh` (`.\run-demo.ps1` on Windows) to automate all four steps and open `target/demo-report.html`. The seeded HR demo reports **18 bad rows across 6 column checks** and exits with code `1`.
+Or run `./run-demo.sh` (`./run-demo.sh --db mysql`, `./run-demo.sh --db mariadb`, or `.\run-demo.ps1` on Windows) to automate all four steps and open `target/demo-report.html`. Each seeded HR demo database reports **18 bad rows across 6 column checks** and exits with code `1`.
 
 ## CLI usage
 
 ```bash
-# Scan compiled classes or JARs
+# PostgreSQL, MySQL, or MariaDB — dialect & default schema/catalog are auto-detected
 rowguard scan \
   --classes build/classes/java/main \
   --jdbc-url jdbc:postgresql://db.example:5432/app \
@@ -43,6 +43,13 @@ rowguard scan \
   --password-env ROWGUARD_DB_PASSWORD \
   --report rowguard-report.html \
   --json rowguard-report.json
+
+rowguard scan \
+  --classes target/classes \
+  --jdbc-url jdbc:mysql://db.example:3306/app \
+  --user rowguard_ro \
+  --password-env ROWGUARD_DB_PASSWORD \
+  --config rowguard.properties
 
 # Inspect built-in rules
 rowguard rules
@@ -99,7 +106,7 @@ Or in Maven `verify` via `rowguard-maven-plugin`:
 <plugin>
   <groupId>io.github.xi11a</groupId>
   <artifactId>rowguard-maven-plugin</artifactId>
-  <version>1.0.0</version>
+  <version>2.0.0</version>
   <configuration>
     <jdbcUrl>${env.ROWGUARD_JDBC_URL}</jdbcUrl>
     <user>rowguard_ro</user>
@@ -127,24 +134,24 @@ Or expose a read-only Spring Boot Actuator endpoint (`/actuator/rowguard`) via `
 | `RG009` | `INVALID_JSON_SHAPE` | `ERROR` | Malformed JSON or mismatched top-level JSON structure (`object` vs `array`) on `@JdbcTypeCode(SqlTypes.JSON)` | [RG009](docs/rules/RG009.md) |
 | `RG010` | `ORPHAN_FOREIGN_KEY` | `ERROR` (opt-in) | Non-null `@ManyToOne` / `@OneToOne` foreign key referencing a missing parent row | [RG010](docs/rules/RG010.md) |
 
+## Supported databases
+
+- **PostgreSQL 16+** (`jdbc:postgresql://...`, default schema `public`)
+- **MySQL 8.x+** (`jdbc:mysql://...`, default schema auto-resolved from JDBC catalog)
+- **MariaDB 11.x+** (`jdbc:mariadb://...`, default schema auto-resolved from JDBC catalog)
+
 ## Safety
 
 `rowguard-jpa` is **strictly read-only** with **no telemetry** and **no network calls** other than your JDBC connection:
 
-- Opens connections with `readOnly = true`, `autoCommit = false`, runs `SET TRANSACTION READ ONLY`, sets `statement_timeout`, and always rolls back (`never` commits).
+- Opens connections with `readOnly = true`, `autoCommit = false`, runs `SET TRANSACTION READ ONLY` and a dialect-specific query timeout (`statement_timeout` / `MAX_EXECUTION_TIME` / `max_statement_time`), and always rolls back (`never` commits).
 - Every SQL statement passes through `SqlGuard` (`SELECT`-only), binds all values as JDBC parameters, and validates/quotes every identifier against `information_schema.columns`.
 - Passwords are never written to reports or logs; use `--redact-values` in CI to mask observed values.
 
 ## Limitations
 
-- **PostgreSQL 16+ only** in v1 (v2 adds MySQL & MariaDB behind `DbDialect`).
 - Custom `@Convert` / `@Converter(autoApply = true)` columns and `@Inheritance(TABLE_PER_CLASS)` entities are skipped with explicit notices rather than guessed.
 - Soft-delete filters (`@SQLRestriction`, `@Where`, `@Filter`) are intentionally ignored so deleted rows loaded by native queries or audit paths are still checked.
-
-## Roadmap (v2.0+)
-
-- MySQL 8.x & MariaDB 11.x dialect implementations (`MySqlDialect`, `MariaDbDialect`) behind the `DbDialect` SPI.
-- Multi-database CLI, Maven plugin, Spring Boot starter, and Docker Compose demo profiles.
 
 ## Architecture & Contributing
 
