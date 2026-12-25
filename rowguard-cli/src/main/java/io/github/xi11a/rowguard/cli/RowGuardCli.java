@@ -114,7 +114,7 @@ public final class RowGuardCli implements Callable<Integer> {
       Package pkg = RowGuardCli.class.getPackage();
       String version = pkg == null ? null : pkg.getImplementationVersion();
       if (version == null || version.isBlank()) {
-        version = "0.8.0-SNAPSHOT";
+        version = "0.8.0";
       }
       return new String[] {"rowguard-jpa " + version};
     }

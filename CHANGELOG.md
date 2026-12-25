@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-25
+
 ### Added
 - M14 read-only Spring Boot starter (`rowguard-spring-boot-starter`): isolated Spring Boot 4.2.x auto-configuration (`RowGuardAutoConfiguration`, `RowGuardProperties`, `RowGuardScanner`) and read-only `/actuator/rowguard` endpoint (`RowGuardEndpoint`, `redactValues = true` default, TTL cache), `ApplicationContextRunner` unit tests, and `@SpringBootTest` Testcontainers `RowGuardEndpointIT`.
 
