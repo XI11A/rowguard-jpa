@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-25
+
 ### Added
 - M12 incremental scanning: `IncrementalConfig`, `SqlParam.TimestampParam`, `Probe.withWatermark(...)`, `SchemaIntrospector.ColumnMetadata.isTemporalWatermark()`, `RowGuard.Builder.changedSince(...)` / `watermarkColumn(...)`, `--changed-since` and `--watermark-column` CLI flags, `MISSING_WATERMARK_COLUMN` / `INVALID_WATERMARK_COLUMN` skip notices, unit tests, and Testcontainers `IncrementalScanIT`.
 
