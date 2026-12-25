@@ -1,0 +1,8 @@
+.git/
+target/
+**/target/
+rowguard-report-ui/node_modules/
+rowguard-report-ui/dist/
+AGENTS.md
+SPEC.md
+*.log

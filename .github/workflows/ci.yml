@@ -41,5 +41,27 @@ jobs:
           npm test
           npm run build
 
-      - name: Build and verify
+      - name: Build and verify (unit tests, Testcontainers, JaCoCo >= 80%)
         run: ./mvnw -B verify
+
+      - name: Generate demo HTML report artifact
+        if: matrix.java == '21'
+        run: CI=true ./run-demo.sh
+
+      - name: Stop demo database
+        if: always() && matrix.java == '21'
+        run: docker compose -f rowguard-demo/docker-compose.yml down -v || true
+
+      - name: Upload JaCoCo coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: jacoco-report-java-${{ matrix.java }}
+          path: rowguard-core/target/site/jacoco/
+
+      - name: Upload demo HTML report
+        if: matrix.java == '21'
+        uses: actions/upload-artifact@v4
+        with:
+          name: demo-html-report
+          path: target/demo-report.html

@@ -30,11 +30,19 @@ class RowGuardCliTest {
   }
 
   @Test
-  void explainCommandPrintsRuleDocumentationAndRejectsUnknownRule() {
+  void explainCommandPrintsRuleDocumentationAndRejectsUnknownRule() throws IOException {
+    Path repoRoot =
+        Files.isDirectory(Path.of("../docs/rules"))
+            ? Path.of("..").toAbsolutePath().normalize()
+            : Path.of(".").toAbsolutePath().normalize();
+
     for (String id : new String[] {"rg001", "RG002", "RG003", "RG004", "RG005"}) {
       RunResult run = runCli(Map.of(), "explain", id);
       assertThat(run.exitCode()).isZero();
-      assertThat(run.out()).contains(id.toUpperCase());
+      String canonicalId = id.toUpperCase();
+      assertThat(run.out()).contains(canonicalId);
+      String docText = Files.readString(repoRoot.resolve("docs/rules/" + canonicalId + ".md"));
+      assertThat(run.out().stripTrailing()).isEqualTo(docText.stripTrailing());
     }
 
     RunResult unknown = runCli(Map.of(), "explain", "RG999");

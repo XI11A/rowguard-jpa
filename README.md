@@ -1,31 +1,78 @@
 # rowguard-jpa
 
+[![CI](https://github.com/xi11a/rowguard-jpa/actions/workflows/ci.yml/badge.svg)](https://github.com/xi11a/rowguard-jpa/actions/workflows/ci.yml)
+[![CodeQL](https://github.com/xi11a/rowguard-jpa/actions/workflows/codeql.yml/badge.svg)](https://github.com/xi11a/rowguard-jpa/actions/workflows/codeql.yml)
+[![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
+[![Java](https://img.shields.io/badge/Java-21%2B-orange.svg)](https://adoptium.net/)
+
 A read-only scanner that checks the **real rows in your PostgreSQL database** against your **JPA/Hibernate entity mappings** and reports the rows that would crash or misbehave when the application loads them — before production finds them for you.
 
-> Status: `0.1.0-SNAPSHOT` (core mapping extraction, read-only SQL pushdown engine, rules `RG001`–`RG005`, and HR demo dataset implemented; CLI, reporters, and HTML UI in progress).
+![rowguard-jpa HTML report](docs/assets/report-screenshot.png)
+
+> *Demo GIF placeholder: `docs/assets/demo.gif` (run `./run-demo.sh` locally to inspect the interactive single-file HTML report).*
 
 ## Why this exists
 
-Schema-drift tools compare DDL definitions to entity mappings, but production data still drifts over time. Legacy scripts write invalid enum strings, add nullable columns behind primitive Java fields, or insert text wider than `@Column(length = ...)`. `rowguard-jpa` pushes lightweight, read-only `SELECT` probes down to PostgreSQL so you find broken rows before Hibernate fails at runtime.
+Schema-drift tools compare table definitions to entity annotations, but production data still drifts independently. Legacy scripts write removed enum strings, omit `NOT NULL` behind primitive Java fields, or store text wider than `@Column(length = ...)`, causing runtime crashes months later when a specific row is loaded. `rowguard-jpa` pushes read-only `SELECT` checks directly into PostgreSQL from compiled entity classes so you find broken rows before Hibernate fails in production.
 
-## Rules
+## Quick start (Docker Compose demo in 4 commands)
 
-| ID | Name | Severity | What it detects |
-|---|---|---|---|
-| `RG001` | `UNKNOWN_ENUM_STRING` | `ERROR` | `@Enumerated(EnumType.STRING)` values not matching any declared Java enum constant |
-| `RG002` | `ENUM_ORDINAL_OUT_OF_RANGE` | `ERROR` | `@Enumerated(EnumType.ORDINAL)` values `< 0` or `>= constants.size()` |
-| `RG003` | `NULL_IN_PRIMITIVE` | `ERROR` | `NULL` rows mapped to Java primitive fields (`int`, `boolean`, etc.) |
-| `RG004` | `NULL_IN_NON_NULLABLE` | `WARNING` | `NULL` rows on non-primitive columns marked `nullable = false` or `optional = false` |
-| `RG005` | `STRING_EXCEEDS_LENGTH` | `WARNING` | Strings exceeding explicit `@Column(length = ...)` (or `255` when `assumeDefaultLength` is enabled) |
+Prerequisites: Docker, Java 21+, and Node.js 22+ (or run via Docker).
 
-## Repository layout
+```bash
+git clone https://github.com/xi11a/rowguard-jpa.git && cd rowguard-jpa
+docker compose -f rowguard-demo/docker-compose.yml up -d
+./mvnw -B -DskipTests package
+ROWGUARD_DEMO_PASSWORD=rowguard_ro ./bin/rowguard scan \
+  --classes rowguard-demo/target/classes \
+  --jdbc-url jdbc:postgresql://localhost:5432/rowguard_demo \
+  --user rowguard_ro --password-env ROWGUARD_DEMO_PASSWORD \
+  --report target/demo-report.html --json target/demo-report.json
+```
 
-- `rowguard-core/` — Entity scanning (`ClassGraph`), offline Hibernate metadata extraction, read-only SQL probe engine, and rules `RG001`–`RG005` (no Spring dependency)
-- `rowguard-cli/` — Command-line interface module (stub)
-- `rowguard-report-ui/` — Self-contained React report UI module (stub)
-- `rowguard-demo/` — Sample HR domain entities, PostgreSQL 16 `docker-compose.yml`, and deterministic `seed.sql`
+Or run `./run-demo.sh` (`.\run-demo.ps1` on Windows) to automate all four steps and open `target/demo-report.html`. The seeded HR demo reports **18 bad rows across 6 column checks** and exits with code `1`.
 
-## Quick start (Library API)
+## CLI usage
+
+```bash
+# Scan compiled classes or JARs
+rowguard scan \
+  --classes build/classes/java/main \
+  --jdbc-url jdbc:postgresql://db.example:5432/app \
+  --user rowguard_ro \
+  --password-env ROWGUARD_DB_PASSWORD \
+  --report rowguard-report.html \
+  --json rowguard-report.json
+
+# Inspect built-in rules
+rowguard rules
+rowguard explain RG001
+rowguard --version
+```
+
+Exit codes: `0` no findings at/above `--fail-on` (`error` by default, or `warning` / `none`), `1` findings present, `2` configuration or usage error, `3` runtime/connection/classloading error.
+
+Key flags: `--classpath`, `--schema`, `--naming-strategy <spring|jpa|fqcn>`, `--hibernate-property k=v`, `--rules RG001,RG003`, `--exclude-entity <glob>`, `--exclude-table <glob>`, `--assume-default-length`, `--redact-values`, `--max-findings-per-rule`, `--statement-timeout`, `--quiet`, `--verbose`.
+
+## CI usage
+
+Run `rowguard-jpa` in CI against a staging snapshot or read-only replica and upload the self-contained HTML report as a build artifact. See [docs/ci-usage.md](docs/ci-usage.md) for a complete GitHub Actions workflow.
+
+```yaml
+- name: Scan staging data against JPA entities
+  env:
+    ROWGUARD_DB_PASSWORD: ${{ secrets.STAGING_RO_PASSWORD }}
+  run: |
+    java -jar rowguard-cli.jar scan \
+      --classes target/classes \
+      --jdbc-url "${{ vars.STAGING_JDBC_URL }}" \
+      --user rowguard_ro \
+      --password-env ROWGUARD_DB_PASSWORD \
+      --redact-values \
+      --report target/rowguard-report.html
+```
+
+## Library API (`rowguard-core`)
 
 ```java
 RowGuard guard = RowGuard.builder()
@@ -40,25 +87,39 @@ ScanResult result = guard.scan();
 boolean hasErrors = result.hasFindingsAtOrAbove(Severity.ERROR);
 ```
 
-## Build & test
+## Rules
 
-Requires Java 21+ and Docker (for Testcontainers PostgreSQL 16 integration tests):
-
-```bash
-./mvnw -B verify
-```
-
-Start the sample PostgreSQL 16 HR database locally:
-
-```bash
-docker compose -f rowguard-demo/docker-compose.yml up -d
-```
+| ID | Name | Severity | Bad row condition | Docs |
+|---|---|---|---|---|
+| `RG001` | `UNKNOWN_ENUM_STRING` | `ERROR` | Non-null string not matching any enum constant (case-sensitive) | [RG001](docs/rules/RG001.md) |
+| `RG002` | `ENUM_ORDINAL_OUT_OF_RANGE` | `ERROR` | Non-null ordinal `< 0` or `>= constants.size()` | [RG002](docs/rules/RG002.md) |
+| `RG003` | `NULL_IN_PRIMITIVE` | `ERROR` | `NULL` column mapped to a Java primitive field | [RG003](docs/rules/RG003.md) |
+| `RG004` | `NULL_IN_NON_NULLABLE` | `WARNING` | `NULL` column on non-primitive mapping marked non-nullable | [RG004](docs/rules/RG004.md) |
+| `RG005` | `STRING_EXCEEDS_LENGTH` | `WARNING` | String longer than explicit `@Column(length = ...)` (or `255` with `--assume-default-length`) | [RG005](docs/rules/RG005.md) |
 
 ## Safety
 
-- Strictly **read-only**: opens connections with `readOnly = true`, `autoCommit = false`, `SET TRANSACTION READ ONLY`, and always rolls back (`never` commits).
-- Every query passes through `SqlGuard` (`SELECT`-only), uses JDBC bind parameters for values, and validates/quotes identifiers against `information_schema.columns`.
-- No telemetry and no network calls other than your JDBC connection.
+`rowguard-jpa` is **strictly read-only** with **no telemetry** and **no network calls** other than your JDBC connection:
+
+- Opens connections with `readOnly = true`, `autoCommit = false`, runs `SET TRANSACTION READ ONLY`, sets `statement_timeout`, and always rolls back (`never` commits).
+- Every SQL statement passes through `SqlGuard` (`SELECT`-only), binds all values as JDBC parameters, and validates/quotes every identifier against `information_schema.columns`.
+- Passwords are never written to reports or logs; use `--redact-values` in CI to mask observed values.
+
+## Limitations
+
+- **PostgreSQL 16+ only** in v1.
+- Custom `@Convert` / `@Converter(autoApply = true)` columns and `@Inheritance(TABLE_PER_CLASS)` entities are skipped with explicit notices rather than guessed.
+- Soft-delete filters (`@SQLRestriction`, `@Where`, `@Filter`) are intentionally ignored so deleted rows loaded by native queries or audit paths are still checked.
+
+## Roadmap
+
+- MySQL / MariaDB dialect support behind a dialect abstraction.
+- Additional rules: numeric overflow checks, `@Temporal` / Java time parsing, UUID validation, and opt-in orphan foreign-key checks.
+- Maven/Gradle verify-phase plugins and an optional JUnit assertion helper (`rowguard-junit`).
+
+## Architecture & Contributing
+
+See [ARCHITECTURE.md](ARCHITECTURE.md) for pipeline design and worked rule-authoring steps, and [CONTRIBUTING.md](CONTRIBUTING.md) for build, formatting, and release instructions.
 
 ## License
 
