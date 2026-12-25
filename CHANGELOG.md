@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-25
+
 ### Added
 - M15 database dialect abstraction: `DbDialect` SPI, `DialectId`, `DialectRegistry`, `SqlFragment`, and `PostgresDialect` extracting PostgreSQL quoting, read-only session setup, `information_schema` inspection, type compatibility checks, pushdown predicates (`RG001`–`RG010`), and watermark filtering across `RuleEngine`, `SchemaIntrospector`, `Probe`, `ReadOnlyConnectionSupport`, `HibernateMappingExtractor`, and `RowGuard.Builder.dialect(...)`.
 
