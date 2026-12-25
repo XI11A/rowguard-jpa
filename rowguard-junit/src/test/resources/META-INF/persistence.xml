@@ -1,0 +1,11 @@
+<persistence xmlns="https://jakarta.ee/xml/ns/persistence"
+             xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+             xsi:schemaLocation="https://jakarta.ee/xml/ns/persistence https://jakarta.ee/xml/ns/persistence/persistence_3_2.xsd"
+             version="3.2">
+  <persistence-unit name="rowguard-junit-it" transaction-type="RESOURCE_LOCAL">
+    <class>io.github.xi11a.rowguard.junit.RowGuardAssertionsIT$DepartmentRecord</class>
+    <class>io.github.xi11a.rowguard.junit.RowGuardAssertionsIT$EmployeeRecord</class>
+    <class>io.github.xi11a.rowguard.junit.RowGuardAssertionsIT$LeaveRequestRecord</class>
+    <exclude-unlisted-classes>true</exclude-unlisted-classes>
+  </persistence-unit>
+</persistence>
