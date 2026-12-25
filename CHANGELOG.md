@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- M19 v2.0.0 GA release readiness: updated `Dockerfile`, `README.md`, `ARCHITECTURE.md`, `docs/ci-usage.md`, and `run-demo.sh` (`--db postgres|mysql|mariadb`) for multi-DB PostgreSQL 16+, MySQL 8.x, and MariaDB 11.x workflows.
+
 ## [2.0.0-beta.1] - 2026-12-25
 
 ### Added

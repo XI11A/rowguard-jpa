@@ -25,7 +25,7 @@
 ## 2. Module responsibilities
 
 - **`rowguard-core`** (Java library, zero Spring dependency):
-  - `dialect`: `DbDialect` SPI, `DialectId`, `DialectRegistry`, `SqlFragment`, and `PostgresDialect` isolating identifier quoting, read-only session setup, `information_schema` inspection, type compatibility, pushdown predicates (`RG001`–`RG010`), and watermark filtering.
+  - `dialect`: `DbDialect` SPI, `DialectId`, `DialectRegistry`, `SqlFragment`, `PostgresDialect`, `AbstractMySqlFamilyDialect`, `MySqlDialect`, and `MariaDbDialect` isolating identifier quoting, read-only session setup, `information_schema` inspection, type compatibility, pushdown predicates (`RG001`–`RG010`), and watermark filtering.
   - `mapping`: Discovers JPA-annotated classes via ClassGraph (`EntityScanner`), inspects bytecode annotation explicitness (`BytecodeAnnotationIndex`), and extracts neutral mapping records (`EntityMapping`, `ColumnMapping`, `ForeignKeyTarget`, `EnumMapping`, `JsonShape`) inside `HibernateMappingExtractor`. All `org.hibernate.*` imports are isolated here.
   - `model`: Immutable Java records (`Meta`, `ColumnSummary`, `Finding`, `Notice`, `ScanResult`, `Severity`).
   - `sql`: `SqlGuard` enforces `SELECT`-only statements; `SchemaIntrospector` validates identifiers against `information_schema.columns`; `SqlIdentifier` quotes identifiers safely via `DbDialect`.
@@ -35,21 +35,21 @@
   - Builds a completely self-contained HTML template (`dist/template.html`) via `vite-plugin-singlefile` with zero external requests and a Zod runtime contract test (`src/__tests__/contract.test.ts`) validated against `docs/assets/sample-result.json`.
   - Copied into `rowguard-core` classpath at `/report/template.html` during build.
 - **`rowguard-cli`** (picocli CLI, zero Spring dependency):
-  - Subcommands `scan` (with `.properties` `--config` support), `rules`, `explain`, credential/URL scrubbing (`PasswordResolver`, `JdbcUrlSanitizer`), exit codes `0`–`3`, and a shaded uber-jar (`rowguard-cli-<version>-all.jar`).
+  - Subcommands `scan` (PostgreSQL/MySQL/MariaDB routing + `.properties` `--config` support), `rules`, `explain`, credential/URL scrubbing (`PasswordResolver`, `JdbcUrlSanitizer`), exit codes `0`–`3`, and a shaded uber-jar (`rowguard-cli-<version>-all.jar`).
 - **`rowguard-junit`**:
   - JUnit 5 `RowGuardAssertions` helpers (`assertNoBadRows(...)`) deriving entity classes, default schema, and physical naming strategy directly from a JPA `EntityManagerFactory` (including opt-in and incremental overloads).
 - **`rowguard-maven-plugin`**:
-  - Maven `verify`-phase Mojo (`rowguard:scan`) scanning compiled classes against a read-only database with credential/URL scrubbing.
+  - Maven `verify`-phase Mojo (`rowguard:scan`) scanning compiled classes against read-only PostgreSQL, MySQL, or MariaDB databases with credential/URL scrubbing.
 - **`rowguard-spring-boot-starter`**:
   - Isolated Spring Boot 4.2 auto-configuration (`RowGuardAutoConfiguration`) exposing a read-only Actuator endpoint (`/actuator/rowguard`, redacting observed values by default).
 - **`rowguard-demo`** (isolated Spring Boot 4.2.x HR app):
-  - Provides sample JPA entities, Docker Compose Postgres 16 setup, and deterministic `seed.sql` (18 known bad rows). No other module depends on `rowguard-demo`.
+  - Provides sample JPA entities, Docker Compose Postgres 16 + MySQL 8.4 + MariaDB 11.4 profiles, and deterministic `seed.sql` / `seed-mysql.sql` (18 known bad rows). No other module depends on `rowguard-demo`.
 
 ## 3. Design decisions and trade-offs
 
 - **Pushdown SQL over ORM row loading**: Loading whole tables through Hibernate would OOM large tables and abort on the very first bad row. Pushdown `COUNT(*)` + `ORDER BY ... LIMIT N` queries run fast inside the database and find every bad column across the entire schema in one pass.
 - **Neutral mapping model**: Isolating Hibernate 7.4 behind `MappingExtractor` and neutral Java records prevents ORM upgrades from leaking across rule logic, reporters, or tests.
-- **`DbDialect` SPI**: Isolating quoting, `information_schema` column queries, type checks, and predicate expressions behind `DbDialect` keeps rules portable across database engines (v2 MySQL / MariaDB) while keeping `SqlGuard` enforcement central.
+- **`DbDialect` SPI**: Isolating quoting, `information_schema` column queries, type checks, and predicate expressions behind `DbDialect` cleanly supports PostgreSQL, MySQL, and MariaDB while keeping `SqlGuard` enforcement central.
 - **Bytecode explicitness for `@Column(length)`**: JPA sets `@Column.length()` to default `255` in annotation metadata, making `@Column(nullable = false)` on a `text` column indistinguishable from `@Column(length = 255)`. Reading declared annotation parameters from bytecode via ClassGraph avoids false positives unless `length = ...` was written explicitly (or `--assume-default-length` is opted into).
 - **Single-file HTML report**: Inlining React, CSS, and the JSON payload into one `.html` file makes CI artifact download and offline incident sharing trivial with zero server, CDN, or telemetry dependencies.
 - **Read-only by construction**: Every connection runs `setReadOnly(true)`, `setAutoCommit(false)`, read-only session setup, and `rollback()`, backed by `SqlGuard.check(...)` verifying `SELECT`-only probes and `information_schema` identifier validation.

@@ -32,7 +32,7 @@ jobs:
       - name: Download rowguard CLI jar
         run: |
           curl -fsSL -o rowguard-cli.jar \
-            https://github.com/xi11a/rowguard-jpa/releases/download/v0.1.0/rowguard-cli-0.1.0-all.jar
+            https://github.com/xi11a/rowguard-jpa/releases/download/v2.0.0/rowguard-cli-2.0.0-all.jar
 
       - name: Run rowguard scan (read-only user, redacted values)
         env:
@@ -43,7 +43,6 @@ jobs:
             --jdbc-url "${{ vars.STAGING_JDBC_URL }}" \
             --user rowguard_ro \
             --password-env ROWGUARD_DB_PASSWORD \
-            --schema public \
             --statement-timeout 30 \
             --redact-values \
             --fail-on error \
@@ -62,7 +61,8 @@ jobs:
 
 ## Tips for CI pipelines
 
-- **Always use a read-only PostgreSQL role** granted only `USAGE ON SCHEMA` and `SELECT` on target tables.
+- **Supports PostgreSQL 16+, MySQL 8.x, and MariaDB 11.x**: omit `--schema` to auto-detect `"public"` on PostgreSQL or the JDBC catalog on MySQL/MariaDB.
+- **Always use a read-only database role** granted only `SELECT` (plus `USAGE ON SCHEMA` on PostgreSQL) on target tables.
 - **Pass `--redact-values`** when CI artifacts are downloadable by broader engineering teams so row contents are masked (`«redacted»`) while row IDs and counts remain visible.
 - **Start with `--fail-on warning` or `--fail-on error`**: use `--fail-on none` temporarily during baseline onboarding while backfilling legacy rows.
 - **Never pass `--password` inline**: use `--password-env` (with GitHub `secrets.*`) or `--password-file`.
