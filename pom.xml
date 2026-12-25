@@ -58,7 +58,7 @@
     <mysql-connector-j.version>26.10.0</mysql-connector-j.version>
     <mariadb-java-client.version>4.0.0</mariadb-java-client.version>
     <picocli.version>4.7.7</picocli.version>
-    <jackson.version>2.21.10</jackson.version>
+    <jackson.version>2.23.1</jackson.version>
     <slf4j.version>2.0.19</slf4j.version>
     <logback.version>1.6.9</logback.version>
 
