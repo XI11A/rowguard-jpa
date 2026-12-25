@@ -2,6 +2,8 @@ package io.github.xi11a.rowguard.rule;
 
 import io.github.xi11a.rowguard.sql.SqlGuard;
 import io.github.xi11a.rowguard.sql.SqlIdentifier;
+import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.stream.Collectors;
@@ -94,5 +96,109 @@ public record Probe(
             + " LIMIT ?";
 
     return new Probe(countSql, sampleSql, predicateParams, effectiveIds, observeValue);
+  }
+
+  /**
+   * Returns a copy of this {@link Probe} narrowed to rows where {@code watermarkColumn >=
+   * changedSince}.
+   *
+   * @param schema verified database schema
+   * @param table verified database table
+   * @param watermarkColumn verified temporal watermark column name
+   * @param changedSince inclusive UTC cutoff instant
+   * @return filtered {@link Probe} passing {@link SqlGuard}
+   */
+  public Probe withWatermark(
+      String schema, String table, String watermarkColumn, Instant changedSince) {
+    Objects.requireNonNull(schema, "schema must not be null");
+    Objects.requireNonNull(table, "table must not be null");
+    Objects.requireNonNull(watermarkColumn, "watermarkColumn must not be null");
+    Objects.requireNonNull(changedSince, "changedSince must not be null");
+
+    String watermarkFilter =
+        SqlIdentifier.qualifiedTable(schema, table)
+            + "."
+            + SqlIdentifier.quote(watermarkColumn)
+            + " >= ?";
+
+    String filteredCountSql = injectWatermarkPredicate(countSql, watermarkFilter, false);
+    String filteredSampleSql = injectWatermarkPredicate(sampleSql, watermarkFilter, true);
+
+    List<SqlParam> updatedParams = new ArrayList<>(predicateParams.size() + 1);
+    updatedParams.addAll(predicateParams);
+    updatedParams.add(SqlParam.ofTimestamp(changedSince));
+
+    return new Probe(
+        filteredCountSql, filteredSampleSql, updatedParams, idColumns, observeColumnValue);
+  }
+
+  private static String injectWatermarkPredicate(
+      String sql, String watermarkFilter, boolean expectLimit) {
+    int whereIdx = findTopLevelKeyword(sql, " WHERE ", 0);
+    if (whereIdx < 0) {
+      throw new IllegalStateException("Probe SQL does not contain a top-level WHERE clause");
+    }
+    int predicateStart = whereIdx + " WHERE ".length();
+    int predicateEnd = sql.length();
+    if (expectLimit) {
+      int orderIdx = findTopLevelKeyword(sql, " ORDER BY ", predicateStart);
+      int limitIdx = findTopLevelKeyword(sql, " LIMIT ?", predicateStart);
+      if (orderIdx >= 0) {
+        predicateEnd = orderIdx;
+      } else if (limitIdx >= 0) {
+        predicateEnd = limitIdx;
+      }
+    }
+    String existingPredicate = sql.substring(predicateStart, predicateEnd);
+    return sql.substring(0, predicateStart)
+        + "("
+        + existingPredicate
+        + ") AND "
+        + watermarkFilter
+        + sql.substring(predicateEnd);
+  }
+
+  private static int findTopLevelKeyword(String sql, String keyword, int startPos) {
+    int depth = 0;
+    boolean inSingle = false;
+    boolean inDouble = false;
+    int len = sql.length();
+    for (int i = 0; i < len; i++) {
+      char c = sql.charAt(i);
+      if (inSingle) {
+        if (c == '\'') {
+          if (i + 1 < len && sql.charAt(i + 1) == '\'') {
+            i++;
+          } else {
+            inSingle = false;
+          }
+        }
+        continue;
+      }
+      if (inDouble) {
+        if (c == '"') {
+          if (i + 1 < len && sql.charAt(i + 1) == '"') {
+            i++;
+          } else {
+            inDouble = false;
+          }
+        }
+        continue;
+      }
+      if (c == '\'') {
+        inSingle = true;
+      } else if (c == '"') {
+        inDouble = true;
+      } else if (c == '(') {
+        depth++;
+      } else if (c == ')') {
+        depth = Math.max(0, depth - 1);
+      } else if (depth == 0
+          && i >= startPos
+          && sql.regionMatches(true, i, keyword, 0, keyword.length())) {
+        return i;
+      }
+    }
+    return -1;
   }
 }

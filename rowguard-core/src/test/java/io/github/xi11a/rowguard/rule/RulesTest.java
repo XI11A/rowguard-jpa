@@ -3,6 +3,7 @@ package io.github.xi11a.rowguard.rule;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import io.github.xi11a.rowguard.engine.IncrementalConfig;
 import io.github.xi11a.rowguard.model.ColumnMapping;
 import io.github.xi11a.rowguard.model.EntityMapping;
 import io.github.xi11a.rowguard.model.EnumMapping;
@@ -13,7 +14,9 @@ import io.github.xi11a.rowguard.model.JavaKind;
 import io.github.xi11a.rowguard.model.JsonShape;
 import io.github.xi11a.rowguard.model.Severity;
 import io.github.xi11a.rowguard.sql.SchemaIntrospector.ColumnMetadata;
+import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 class RulesTest {
@@ -621,5 +624,49 @@ class RulesTest {
         .containsExactly("RG001", "RG008", "RG010");
     assertThatThrownBy(() -> Rules.byIds(List.of("RG999")))
         .isInstanceOf(IllegalArgumentException.class);
+  }
+
+  @Test
+  void probeWithWatermarkWrapsPredicateSafelyAndIncrementalConfigResolvesOverrides() {
+    NullInPrimitiveRule rg003 = new NullInPrimitiveRule();
+    ColumnMapping col =
+        new ColumnMapping(
+            "active",
+            "active",
+            JavaKind.PRIMITIVE,
+            "boolean",
+            true,
+            false,
+            null,
+            false,
+            null,
+            false,
+            false);
+    Probe base =
+        rg003.buildProbe(sampleEntity, col, "public", "samples", "active", RuleContext.defaults());
+    Instant cutoff = Instant.parse("2026-12-15T10:30:00Z");
+    Probe filtered = base.withWatermark("public", "samples", "updated_at", cutoff);
+
+    assertThat(filtered.countSql())
+        .isEqualTo(
+            "SELECT COUNT(*) FROM \"public\".\"samples\" "
+                + "WHERE (\"active\" IS NULL) AND \"public\".\"samples\".\"updated_at\" >= ?");
+    assertThat(filtered.sampleSql())
+        .contains(
+            "WHERE (\"active\" IS NULL) AND \"public\".\"samples\".\"updated_at\" >= ? ORDER BY \"tenant_id\", \"id\" LIMIT ?");
+    assertThat(filtered.predicateParams()).containsExactly(SqlParam.ofTimestamp(cutoff));
+
+    assertThat(
+            new ColumnMetadata("updated_at", "timestamp with time zone", "timestamptz")
+                .isTemporalWatermark())
+        .isTrue();
+    assertThat(new ColumnMetadata("name", "character varying", "varchar").isTemporalWatermark())
+        .isFalse();
+
+    IncrementalConfig cfg =
+        new IncrementalConfig(
+            cutoff, "updated_at", Map.of("samples", "modified_at", "example.Sample", "ts"));
+    assertThat(cfg.enabled()).isTrue();
+    assertThat(cfg.resolveWatermarkColumn(sampleEntity, "public")).isEqualTo("ts");
   }
 }

@@ -14,6 +14,8 @@ import io.github.xi11a.rowguard.rule.Rules;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.nio.file.Path;
+import java.time.Instant;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
@@ -183,6 +185,20 @@ public final class ScanCommand implements Callable<Integer> {
   private boolean redactValues;
 
   @Option(
+      names = "--changed-since",
+      paramLabel = "<iso-instant>",
+      description =
+          "Only scan rows whose watermark column is >= this ISO-8601 UTC timestamp (for example 2026-12-01T00:00:00Z).")
+  private String changedSinceRaw;
+
+  @Option(
+      names = "--watermark-column",
+      paramLabel = "<col|table=col>",
+      description =
+          "Timestamp watermark column for --changed-since, or table=column override (repeatable).")
+  private List<String> watermarkColumns = new ArrayList<>();
+
+  @Option(
       names = "--report",
       paramLabel = "<path>",
       description = "Write the self-contained HTML report to <path>.")
@@ -223,6 +239,8 @@ public final class ScanCommand implements Callable<Integer> {
     List<Rule> enabledRules;
     NamingStrategyOption namingOption;
     Map<String, String> parsedHibernateProps;
+    Instant changedSinceInstant = null;
+    WatermarkSpec watermarkSpec;
     String resolvedPassword;
 
     try {
@@ -241,6 +259,27 @@ public final class ScanCommand implements Callable<Integer> {
       }
       if (statementTimeoutSeconds <= 0) {
         throw new IllegalArgumentException("--statement-timeout must be positive.");
+      }
+      if (changedSinceRaw != null) {
+        if (changedSinceRaw.isBlank()) {
+          throw new IllegalArgumentException("--changed-since must not be blank.");
+        }
+        try {
+          changedSinceInstant = Instant.parse(changedSinceRaw.trim());
+        } catch (DateTimeParseException ex) {
+          throw new IllegalArgumentException(
+              "Invalid --changed-since timestamp '"
+                  + changedSinceRaw
+                  + "'. Expected ISO-8601 UTC instant (e.g. 2026-12-01T00:00:00Z).",
+              ex);
+        }
+      }
+      watermarkSpec = parseWatermarkColumns(watermarkColumns);
+      if (changedSinceInstant != null
+          && watermarkSpec.defaultColumn() == null
+          && watermarkSpec.tableOverrides().isEmpty()) {
+        throw new IllegalArgumentException(
+            "--watermark-column is required when --changed-since is specified.");
       }
       failOnThreshold = FailOn.parse(failOn);
       enabledRules = parseRules(rulesOption);
@@ -272,6 +311,16 @@ public final class ScanCommand implements Callable<Integer> {
               .statementTimeoutSeconds(statementTimeoutSeconds)
               .assumeDefaultLength(assumeDefaultLength)
               .redactValues(redactValues);
+
+      if (changedSinceInstant != null) {
+        builder.changedSince(changedSinceInstant);
+        if (watermarkSpec.defaultColumn() != null) {
+          builder.watermarkColumn(watermarkSpec.defaultColumn());
+        }
+        for (Map.Entry<String, String> entry : watermarkSpec.tableOverrides().entrySet()) {
+          builder.watermarkColumn(entry.getKey(), entry.getValue());
+        }
+      }
 
       for (Map.Entry<String, String> entry : parsedHibernateProps.entrySet()) {
         builder.hibernateProperty(entry.getKey(), entry.getValue());
@@ -359,4 +408,32 @@ public final class ScanCommand implements Callable<Integer> {
     }
     return props;
   }
+
+  private static WatermarkSpec parseWatermarkColumns(List<String> rawEntries) {
+    String defaultCol = null;
+    Map<String, String> overrides = new LinkedHashMap<>();
+    if (rawEntries == null) {
+      return new WatermarkSpec(null, overrides);
+    }
+    for (String entry : rawEntries) {
+      if (entry == null || entry.isBlank()) {
+        throw new IllegalArgumentException("--watermark-column must not be blank.");
+      }
+      int eq = entry.indexOf('=');
+      if (eq < 0) {
+        defaultCol = entry.trim();
+      } else {
+        String key = entry.substring(0, eq).trim();
+        String col = entry.substring(eq + 1).trim();
+        if (key.isEmpty() || col.isEmpty()) {
+          throw new IllegalArgumentException(
+              "Invalid --watermark-column '" + entry + "'. Expected <column> or <table>=<column>.");
+        }
+        overrides.put(key, col);
+      }
+    }
+    return new WatermarkSpec(defaultCol, overrides);
+  }
+
+  private record WatermarkSpec(String defaultColumn, Map<String, String> tableOverrides) {}
 }

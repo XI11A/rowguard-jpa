@@ -5,6 +5,9 @@ import java.sql.Array;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
+import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Objects;
 
@@ -34,6 +37,11 @@ public sealed interface SqlParam {
   /** Creates a {@link BigDecimal} parameter for exact numeric bound checks. */
   static SqlParam ofBigDecimal(BigDecimal value) {
     return new BigDecimalParam(value);
+  }
+
+  /** Creates a UTC timestamp parameter from an {@link Instant}. */
+  static SqlParam ofTimestamp(Instant value) {
+    return new TimestampParam(value);
   }
 
   /** Creates a PostgreSQL {@code text[]} array parameter. */
@@ -70,6 +78,20 @@ public sealed interface SqlParam {
     public void bind(Connection connection, PreparedStatement statement, int index)
         throws SQLException {
       statement.setBigDecimal(index, value);
+    }
+  }
+
+  /** UTC {@link Instant} JDBC parameter bound as {@link OffsetDateTime}. */
+  record TimestampParam(Instant value) implements SqlParam {
+    /** Validates that {@code value} is non-null. */
+    public TimestampParam {
+      Objects.requireNonNull(value, "value must not be null");
+    }
+
+    @Override
+    public void bind(Connection connection, PreparedStatement statement, int index)
+        throws SQLException {
+      statement.setObject(index, OffsetDateTime.ofInstant(value, ZoneOffset.UTC));
     }
   }
 

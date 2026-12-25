@@ -80,11 +80,48 @@ public final class RuleEngine {
       int statementTimeoutSeconds,
       String toolVersion)
       throws SQLException {
+    return execute(
+        extractionResult,
+        dataSource,
+        defaultSchema,
+        rules,
+        ruleContext,
+        statementTimeoutSeconds,
+        toolVersion,
+        IncrementalConfig.none());
+  }
+
+  /**
+   * Scans the database for all violations of {@code rules} across {@code extractionResult},
+   * optionally narrowing probes to rows at or after {@code incrementalConfig.changedSince()}.
+   *
+   * @param extractionResult extracted entity mappings and mapping-level notices
+   * @param dataSource target PostgreSQL data source
+   * @param defaultSchema fallback schema when an entity does not specify one
+   * @param rules enabled rules
+   * @param ruleContext scan rule options
+   * @param statementTimeoutSeconds statement timeout in seconds
+   * @param toolVersion version recorded in {@link Meta}
+   * @param incrementalConfig incremental timestamp watermark settings
+   * @return scan result
+   * @throws SQLException on JDBC failure
+   */
+  public ScanResult execute(
+      ExtractionResult extractionResult,
+      DataSource dataSource,
+      String defaultSchema,
+      List<Rule> rules,
+      RuleContext ruleContext,
+      int statementTimeoutSeconds,
+      String toolVersion,
+      IncrementalConfig incrementalConfig)
+      throws SQLException {
     Objects.requireNonNull(extractionResult, "extractionResult must not be null");
     Objects.requireNonNull(dataSource, "dataSource must not be null");
     Objects.requireNonNull(defaultSchema, "defaultSchema must not be null");
     Objects.requireNonNull(rules, "rules must not be null");
     Objects.requireNonNull(ruleContext, "ruleContext must not be null");
+    Objects.requireNonNull(incrementalConfig, "incrementalConfig must not be null");
 
     Instant startedAt = Instant.now();
     List<Notice> notices = new ArrayList<>();
@@ -131,6 +168,57 @@ public final class RuleEngine {
                 List<String> verifiedIdCols = resolveIdColumns(entity, tableMeta, schema, notices);
                 if (verifiedIdCols == null) {
                   continue;
+                }
+
+                String verifiedWatermarkCol = null;
+                if (incrementalConfig.enabled()) {
+                  String requestedWatermark =
+                      incrementalConfig.resolveWatermarkColumn(entity, schema);
+                  if (requestedWatermark == null) {
+                    notices.add(
+                        new Notice(
+                            "SKIPPED",
+                            entity.entityName(),
+                            "MISSING_WATERMARK_COLUMN",
+                            "No watermark column configured for "
+                                + entity.entityName()
+                                + " under --changed-since; skipping entity."));
+                    continue;
+                  }
+                  ColumnMetadata wmMeta = tableMeta.findColumn(requestedWatermark);
+                  if (wmMeta == null) {
+                    notices.add(
+                        new Notice(
+                            "SKIPPED",
+                            entity.entityName(),
+                            "MISSING_WATERMARK_COLUMN",
+                            "Watermark column '"
+                                + requestedWatermark
+                                + "' on "
+                                + schema
+                                + "."
+                                + entity.table()
+                                + " was not found in information_schema.columns; skipping entity."));
+                    continue;
+                  }
+                  if (!wmMeta.isTemporalWatermark()) {
+                    notices.add(
+                        new Notice(
+                            "SKIPPED",
+                            entity.entityName(),
+                            "INVALID_WATERMARK_COLUMN",
+                            "Watermark column '"
+                                + wmMeta.name()
+                                + "' on "
+                                + schema
+                                + "."
+                                + entity.table()
+                                + " has non-temporal type '"
+                                + wmMeta.dataType()
+                                + "'; skipping entity."));
+                    continue;
+                  }
+                  verifiedWatermarkCol = wmMeta.name();
                 }
 
                 entitiesScanned++;
@@ -269,6 +357,14 @@ public final class RuleEngine {
                               dbCol.name(),
                               ruleContext);
                     }
+                    if (incrementalConfig.enabled()) {
+                      probe =
+                          probe.withWatermark(
+                              schema,
+                              entity.table(),
+                              verifiedWatermarkCol,
+                              incrementalConfig.changedSince());
+                    }
                     long totalBad = executeCount(conn, probe, statementTimeoutSeconds);
                     if (totalBad > 0) {
                       List<Finding> sampled =
@@ -303,7 +399,7 @@ public final class RuleEngine {
     long durationMs = Math.max(0L, Duration.between(startedAt, finishedAt).toMillis());
     Meta meta =
         new Meta(
-            nonNull(toolVersion, "0.5.0"),
+            nonNull(toolVersion, "0.6.0-SNAPSHOT"),
             startedAt,
             finishedAt,
             durationMs,

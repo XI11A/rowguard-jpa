@@ -52,7 +52,7 @@ rowguard --version
 
 Exit codes: `0` no findings at/above `--fail-on` (`error` by default, or `warning` / `none`), `1` findings present, `2` configuration or usage error, `3` runtime/connection/classloading error.
 
-Key flags: `--classpath`, `--schema`, `--naming-strategy <spring|jpa|fqcn>`, `--hibernate-property k=v`, `--rules default|all|RG001,...`, `--include-opt-in`, `--exclude-entity <glob>`, `--exclude-table <glob>`, `--assume-default-length`, `--redact-values`, `--max-findings-per-rule`, `--statement-timeout`, `--quiet`, `--verbose`.
+Key flags: `--classpath`, `--schema`, `--naming-strategy <spring|jpa|fqcn>`, `--hibernate-property k=v`, `--rules default|all|RG001,...`, `--include-opt-in`, `--exclude-entity <glob>`, `--exclude-table <glob>`, `--assume-default-length`, `--redact-values`, `--changed-since <iso-instant>`, `--watermark-column <col|table=col>`, `--max-findings-per-rule`, `--statement-timeout`, `--quiet`, `--verbose`.
 
 ## CI usage
 
