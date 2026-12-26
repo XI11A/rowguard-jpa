@@ -14,7 +14,7 @@
   <packaging>maven-plugin</packaging>
 
   <name>rowguard-maven-plugin</name>
-  <description>Maven verify-phase plugin for scanning PostgreSQL rows against JPA/Hibernate entity mappings.</description>
+  <description>Maven verify-phase plugin for scanning PostgreSQL, MySQL, and MariaDB rows against JPA/Hibernate entity mappings.</description>
 
   <dependencies>
     <dependency>

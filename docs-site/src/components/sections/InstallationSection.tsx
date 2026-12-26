@@ -85,8 +85,10 @@ java -jar rowguard-cli-2.0.0-all.jar rules`}
           3. Java, JUnit, Maven Plugin &amp; Spring Boot Starter
         </h2>
         <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-          Install artifacts locally from source with <code className="font-mono">./mvnw -B -DskipTests install</code>{' '}
-          (or via JitPack / internal Nexus/Artifactory mirroring <code className="font-mono">io.github.xi11a</code>):
+          Add <code className="font-mono">io.github.xi11a</code> dependencies from Maven Central (once
+          published via the <code className="font-mono">-Pcentral</code> release profile), or install
+          artifacts locally into <code className="font-mono">~/.m2</code> with{' '}
+          <code className="font-mono">./mvnw -B -DskipTests install</code>:
         </p>
         <CodeBlock
           language="xml"

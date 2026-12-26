@@ -16,6 +16,10 @@
   <name>rowguard-report-ui</name>
   <description>Self-contained React HTML report template for rowguard-jpa.</description>
 
+  <properties>
+    <central.skipPublishing>true</central.skipPublishing>
+  </properties>
+
   <build>
     <plugins>
       <plugin>

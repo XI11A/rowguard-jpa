@@ -47,15 +47,32 @@ git tag -a v0.1.0 -m "Release v0.1.0"
 git push origin v0.1.0
 ```
 
-### Manual Maven Central (Central Portal) publishing
+### Maven Central (Central Portal) publishing
 
-1. Set the release version (remove `-SNAPSHOT`):
+The `central` Maven profile attaches `-sources.jar` (`maven-source-plugin`), `-javadoc.jar` (`maven-javadoc-plugin`), GPG signatures (`maven-gpg-plugin`), and publishes all library modules via `central-publishing-maven-plugin` (excluding `rowguard-demo` and `rowguard-report-ui`).
+
+#### One-time Sonatype & GitHub setup
+1. Sign in to [central.sonatype.com](https://central.sonatype.com/) (GitHub OAuth) and verify your `io.github.xi11a` namespace.
+2. Generate a **User Token** in Central Portal (**Account → Generate User Token**).
+3. Generate and publish a GPG key pair (if you don't already have one):
    ```bash
-   ./mvnw -B versions:set -DnewVersion=0.1.0 -DgenerateBackupPoms=false
+   gpg --full-generate-key
+   gpg --keyserver keyserver.ubuntu.com --send-keys <KEY_ID>
+   gpg --armor --export-secret-keys <KEY_ID>
    ```
-2. Configure `~/.m2/settings.xml` with your Central Portal username/token and GPG signing key.
-3. Build, sign, and deploy `rowguard-core` (and `rowguard-cli`) via `central-publishing-maven-plugin` / GPG:
-   ```bash
-   ./mvnw -B -DskipTests clean deploy -Prelease
-   ```
-4. Verify the deployment bundle on [central.sonatype.com](https://central.sonatype.com/) and publish.
+4. Add four repository secrets in GitHub (**Settings → Secrets and variables → Actions**):
+   - `CENTRAL_TOKEN_USERNAME`
+   - `CENTRAL_TOKEN_PASSWORD`
+   - `MAVEN_GPG_PRIVATE_KEY` (armored private key output above)
+   - `MAVEN_GPG_PASSPHRASE`
+
+Once configured, pushing a `v*` tag (or running the **Release** workflow manually via `workflow_dispatch`) signs and publishes to Maven Central automatically.
+
+#### Local manual deploy / dry-run
+```bash
+# Dry-run bundle locally (creates target/central-publishing/central-bundle.zip without uploading):
+./mvnw -B -Pcentral -DskipTests -DskipITs -Dgpg.skip=true -Dcentral.skipUpload=true deploy
+
+# Full signed upload (requires <server><id>central</id>...</server> in ~/.m2/settings.xml):
+./mvnw -B -Pcentral -DskipTests -DskipITs deploy
+```

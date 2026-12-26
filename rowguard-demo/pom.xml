@@ -16,6 +16,10 @@
   <name>rowguard-demo</name>
   <description>Spring Boot HR demo app providing JPA entities and seed dataset for rowguard-jpa.</description>
 
+  <properties>
+    <central.skipPublishing>true</central.skipPublishing>
+  </properties>
+
   <dependencyManagement>
     <dependencies>
       <dependency>
