@@ -85,9 +85,16 @@ java -jar rowguard-cli-2.0.0-all.jar rules`}
           3. Java, JUnit, Maven Plugin &amp; Spring Boot Starter
         </h2>
         <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-          Add <code className="font-mono">io.github.xi11a</code> dependencies from Maven Central (once
-          published via the <code className="font-mono">-Pcentral</code> release profile), or install
-          artifacts locally into <code className="font-mono">~/.m2</code> with{' '}
+          Add <code className="font-mono">io.github.xi11a</code> dependencies directly from{' '}
+          <a
+            href="https://central.sonatype.com/search?q=g:io.github.xi11a"
+            target="_blank"
+            rel="noreferrer"
+            className="font-medium text-teal-700 underline decoration-teal-700/40 underline-offset-2 hover:text-teal-800 dark:text-teal-400 dark:hover:text-teal-300"
+          >
+            Maven Central
+          </a>
+          , or install artifacts locally into <code className="font-mono">~/.m2</code> with{' '}
           <code className="font-mono">./mvnw -B -DskipTests install</code>:
         </p>
         <CodeBlock

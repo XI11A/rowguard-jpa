@@ -2,6 +2,8 @@
 
 [![CI](https://github.com/xi11a/rowguard-jpa/actions/workflows/ci.yml/badge.svg)](https://github.com/xi11a/rowguard-jpa/actions/workflows/ci.yml)
 [![CodeQL](https://github.com/xi11a/rowguard-jpa/actions/workflows/codeql.yml/badge.svg)](https://github.com/xi11a/rowguard-jpa/actions/workflows/codeql.yml)
+[![Maven Central](https://img.shields.io/maven-central/v/io.github.xi11a/rowguard-core)](https://central.sonatype.com/artifact/io.github.xi11a/rowguard-core)
+[![GitHub Downloads](https://img.shields.io/github/downloads/xi11a/rowguard-jpa/total?label=GitHub%20downloads)](https://github.com/xi11a/rowguard-jpa/releases)
 [![Docs](https://img.shields.io/badge/Docs-GitHub_Pages-0f766e.svg)](https://xi11a.github.io/rowguard-jpa/)
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 [![Java](https://img.shields.io/badge/Java-21%2B-orange.svg)](https://adoptium.net/)
@@ -168,3 +170,5 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for pipeline design and worked rule-autho
 ## License
 
 Apache License 2.0 — see [LICENSE](LICENSE).
+
+<img referrerpolicy="no-referrer-when-downgrade" src="https://static.scarf.sh/a.png?x-pxid=9d09edf4-f31f-40f5-82fa-85b6a474c8b6" alt="" width="1" height="1" />

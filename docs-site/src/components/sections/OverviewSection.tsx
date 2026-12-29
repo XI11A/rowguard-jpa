@@ -24,6 +24,33 @@ export function OverviewSection({ onNavigate }: SectionProps) {
           compiled JPA/Hibernate entity mappings.
         </p>
 
+        <div className="mt-4 flex flex-wrap items-center gap-2.5">
+          <a
+            href="https://central.sonatype.com/artifact/io.github.xi11a/rowguard-core"
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center transition hover:opacity-90"
+          >
+            <img
+              src="https://img.shields.io/maven-central/v/io.github.xi11a/rowguard-core"
+              alt="Maven Central version"
+              height={20}
+            />
+          </a>
+          <a
+            href="https://github.com/xi11a/rowguard-jpa/releases"
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center transition hover:opacity-90"
+          >
+            <img
+              src="https://img.shields.io/github/downloads/xi11a/rowguard-jpa/total?label=GitHub%20downloads"
+              alt="GitHub Release downloads"
+              height={20}
+            />
+          </a>
+        </div>
+
         <div className="mt-6 flex flex-wrap gap-3">
           <button
             type="button"
