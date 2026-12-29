@@ -666,7 +666,7 @@ export const NOTICE_CODES = [
     meaning: 'Entity uses @Inheritance(InheritanceType.TABLE_PER_CLASS), which is skipped instead of mis-scanning union subclasses.',
   },
   {
-    code: 'NO_PRIMARY_KEY',
+    code: 'MISSING_ID_COLUMN',
     level: 'SKIPPED',
     meaning: 'Entity has no @Id / primary key column in metadata, so deterministic row ID sampling cannot run.',
   },
@@ -698,7 +698,12 @@ export const NOTICE_CODES = [
   {
     code: 'MISSING_WATERMARK_COLUMN',
     level: 'SKIPPED',
-    meaning: 'Incremental --changed-since was requested, but the entity’s table lacks the configured watermark column.',
+    meaning: 'Incremental --changed-since was requested, but no watermark column was configured or found on the table.',
+  },
+  {
+    code: 'INVALID_WATERMARK_COLUMN',
+    level: 'SKIPPED',
+    meaning: 'Configured watermark column under --changed-since has a non-temporal DB type (expected timestamp, timestamptz, datetime, or date).',
   },
 ]
 

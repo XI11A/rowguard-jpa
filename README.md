@@ -70,7 +70,7 @@ rowguard --version
 
 Exit codes: `0` no findings at/above `--fail-on` (`error` by default, or `warning` / `none`), `1` findings present, `2` configuration or usage error, `3` runtime/connection/classloading error.
 
-Key flags: `--config <path>`, `--classpath`, `--schema`, `--naming-strategy <spring|jpa|fqcn>`, `--hibernate-property k=v`, `--rules default|all|RG001,...`, `--include-opt-in`, `--exclude-entity <glob>`, `--exclude-table <glob>`, `--exclude-column <glob>`, `--assume-default-length`, `--redact-values`, `--changed-since <iso-instant>`, `--watermark-column <col|table=col>`, `--max-findings-per-rule`, `--statement-timeout`, `--quiet`, `--verbose`.
+Key flags: `--config <path>` (`.properties` defaults, CLI flags override, literal `password` disallowed), `--password-env <VAR>` / `--password-file <path>`, `--classpath`, `--schema`, `--naming-strategy <spring|jpa|fqcn>`, `--hibernate-property k=v`, `--rules default|all|RG001,...`, `--include-opt-in`, `--exclude-entity <glob>`, `--exclude-table <glob>`, `--exclude-column <glob>`, `--assume-default-length`, `--redact-values`, `--changed-since <iso-instant>`, `--watermark-column <col|table=col>`, `--max-findings-per-rule`, `--statement-timeout`, `--quiet`, `--verbose`.
 
 ## CI usage
 
@@ -90,28 +90,85 @@ Run `rowguard-jpa` in CI against a staging snapshot or read-only replica and upl
       --report target/rowguard-report.html
 ```
 
-## Library API (`rowguard-core`)
+## Installation
+
+### Maven Central (`io.github.xi11a`)
+
+| Artifact | Purpose |
+|---|---|
+| `io.github.xi11a:rowguard-core:2.0.0` | Programmatic Java API, dialects, rules `RG001`–`RG010`, JSON/HTML reporters (no Spring dep) |
+| `io.github.xi11a:rowguard-junit:2.0.0` | JUnit 5 `RowGuardAssertions` (`EntityManagerFactory` integration) |
+| `io.github.xi11a:rowguard-maven-plugin:2.0.0` | `rowguard:scan` Mojo bound to Maven `verify` |
+| `io.github.xi11a:rowguard-spring-boot-starter:2.0.0` | Spring Boot 4.2 auto-configuration & `/actuator/rowguard` endpoint |
+| `io.github.xi11a:rowguard-cli:2.0.0` | Standalone Picocli CLI & uber-JAR |
+
+```xml
+<dependency>
+  <groupId>io.github.xi11a</groupId>
+  <artifactId>rowguard-core</artifactId>
+  <version>2.0.0</version>
+</dependency>
+```
+
+### CLI Uber-JAR & Docker
+
+Download `rowguard-cli-2.0.0-all.jar` (bundles PostgreSQL, MySQL, and MariaDB JDBC drivers) from [GitHub Releases](https://github.com/xi11a/rowguard-jpa/releases), or run via GHCR:
+
+```bash
+docker run --rm --network host -e ROWGUARD_DB_PASSWORD \
+  -v "$PWD/target/classes:/workspace/classes:ro" \
+  -v "$PWD/target/reports:/workspace/out" \
+  ghcr.io/xi11a/rowguard-jpa:2.0.0 scan \
+  --classes /workspace/classes \
+  --jdbc-url "jdbc:postgresql://localhost:5432/app" \
+  --user rowguard_ro --password-env ROWGUARD_DB_PASSWORD \
+  --report /workspace/out/rowguard-report.html
+```
+
+## Integrations
+
+### Java Library API (`rowguard-core`)
 
 ```java
 RowGuard guard = RowGuard.builder()
-    .entityClasses(List.of(Employee.class, LeaveRequest.class)) // or .scanPaths(...)
+    .entityClasses(List.of(Employee.class, LeaveRequest.class)) // or .scanPaths(...) + .extraClasspath(...)
     .dataSource(dataSource)                                     // read-only role recommended
-    .schema("public")
-    .rules(Rules.all())
+    // .schema("public")                                        // auto-detected if omitted
+    .namingStrategy(NamingStrategyOption.spring())
+    .rules(Rules.defaults())
+    .includeOptInRules(true)                                    // enables RG010
+    .excludeEntity("*Audit*")
+    .excludeTable("flyway_*")
+    .excludeColumn("Employee.legacyNotes")
+    .redactValues(true)
     .maxFindingsPerRule(100)
+    .statementTimeoutSeconds(30)
     .build();
 
 ScanResult result = guard.scan();
 boolean hasErrors = result.hasFindingsAtOrAbove(Severity.ERROR);
+new JsonReporter().write(result, Path.of("target/rowguard-report.json"));
 ```
 
-And in JUnit 5 tests via `rowguard-junit`:
+`--json` / `JsonReporter` writes `{ meta, summaries, findings, notices }` (with `JsonReporter.normalizeForGolden(result)` for golden-file tests).
+
+### JUnit 5 Assertions (`rowguard-junit`)
 
 ```java
+// Default: fails on WARNING or ERROR (uses managed types, schema, and naming strategy from EMF)
 RowGuardAssertions.assertNoBadRows(entityManagerFactory, dataSource);
+
+// Customize severity threshold, opt-in RG010, incremental window, or RowGuard.Builder:
+RowGuardAssertions.assertNoBadRows(entityManagerFactory, dataSource, Severity.ERROR);
+RowGuardAssertions.assertNoBadRows(entityManagerFactory, dataSource, Severity.ERROR, true);
+RowGuardAssertions.assertNoBadRows(entityManagerFactory, dataSource, cutoffInstant, "updated_at");
+RowGuardAssertions.assertNoBadRows(
+    entityManagerFactory, dataSource, Severity.ERROR, b -> b.excludeColumn("Legacy.raw").redactValues(true));
 ```
 
-Or in Maven `verify` via `rowguard-maven-plugin`:
+### Maven Plugin (`rowguard-maven-plugin`)
+
+Binds `rowguard:scan` to `verify` and supports `-Drowguard.*` overrides (for example `-Drowguard.skip=true`, `-Drowguard.failOn=warning`, `-Drowguard.redactValues=true`):
 
 ```xml
 <plugin>
@@ -122,13 +179,86 @@ Or in Maven `verify` via `rowguard-maven-plugin`:
     <jdbcUrl>${env.ROWGUARD_JDBC_URL}</jdbcUrl>
     <user>rowguard_ro</user>
     <passwordEnv>ROWGUARD_DB_PASSWORD</passwordEnv>
+    <namingStrategy>spring</namingStrategy>
+    <rules>default</rules>
+    <includeOptIn>false</includeOptIn>
     <redactValues>true</redactValues>
+    <excludeTables><excludeTable>flyway_*</excludeTable></excludeTables>
+    <htmlReport>${project.build.directory}/rowguard-report.html</htmlReport>
+    <jsonReport>${project.build.directory}/rowguard-report.json</jsonReport>
+    <failOn>error</failOn>
   </configuration>
   <executions><execution><goals><goal>scan</goal></goals></execution></executions>
 </plugin>
 ```
 
-Or expose a read-only Spring Boot Actuator endpoint (`/actuator/rowguard`) via `rowguard-spring-boot-starter` (`rowguard.redact-values=true` by default).
+### Spring Boot Starter & Actuator (`rowguard-spring-boot-starter`)
+
+Auto-configures `RowGuardScanner` and the read-only **`GET /actuator/rowguard`** endpoint from your `EntityManagerFactory` and `DataSource`. Observed values are redacted by default (`redact-values: true`) and snapshots are cached for `5m` (`PT0S` disables caching).
+
+```yaml
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,rowguard
+
+rowguard:
+  enabled: true
+  naming-strategy: spring
+  rules: []                    # [] or [default] = RG001..RG009; [all] = all; or [RG001, RG003]
+  include-opt-in: false
+  exclude-entities: []
+  exclude-tables: []
+  exclude-columns: ["Employee.legacyNotes"]
+  assume-default-length: false
+  redact-values: true
+  max-findings-per-rule: 100
+  statement-timeout-seconds: 30
+  cache-ttl: 5m
+```
+
+`GET /actuator/rowguard` always responds with **HTTP `200 OK`** and a JSON `RowGuardSnapshot` containing `{ status, totalBadRows, meta, summaries, findings, notices }` (where `status` is `"PASS"`, `"WARNING"`, or `"ERROR"`):
+
+```json
+{
+  "status": "ERROR",
+  "totalBadRows": 3,
+  "meta": {
+    "toolVersion": "2.0.0",
+    "startedAt": "2026-12-29T09:40:00Z",
+    "finishedAt": "2026-12-29T09:40:00.120Z",
+    "durationMs": 120,
+    "databaseProduct": "PostgreSQL",
+    "databaseVersion": "16.4",
+    "schema": "public",
+    "entitiesScanned": 1,
+    "columnsScanned": 3,
+    "rulesEnabled": ["RG001", "RG002", "RG003", "RG004", "RG005", "RG006", "RG007", "RG008", "RG009"],
+    "valuesRedacted": true
+  },
+  "summaries": [
+    { "entity": "Member", "table": "sb_members", "column": "status", "ruleId": "RG001", "totalBadRows": 1, "sampledRows": 1 }
+  ],
+  "findings": [
+    {
+      "ruleId": "RG001",
+      "severity": "ERROR",
+      "entity": "Member",
+      "schema": "public",
+      "table": "sb_members",
+      "column": "status",
+      "attribute": "status",
+      "rowId": { "id": 2 },
+      "observedValue": "«redacted»",
+      "message": "...",
+      "suggestedSql": "...",
+      "hint": "..."
+    }
+  ],
+  "notices": []
+}
+```
 
 ## Rules
 
@@ -157,12 +287,13 @@ Or expose a read-only Spring Boot Actuator endpoint (`/actuator/rowguard`) via `
 
 - Opens connections with `readOnly = true`, `autoCommit = false`, runs `SET TRANSACTION READ ONLY` and a dialect-specific query timeout (`statement_timeout` / `MAX_EXECUTION_TIME` / `max_statement_time`), and always rolls back (`never` commits).
 - Every SQL statement passes through `SqlGuard` (`SELECT`-only), binds all values as JDBC parameters, and validates/quotes every identifier against `information_schema.columns`.
-- Passwords are never written to reports or logs; use `--redact-values` in CI to mask observed values.
+- Passwords are never written to reports or logs (`.properties` `--config` files intentionally reject literal `password`); use `--redact-values` in CI to mask observed values.
 
-## Limitations
+## Limitations & Notice Codes
 
-- Custom `@Convert` / `@Converter(autoApply = true)` columns and `@Inheritance(TABLE_PER_CLASS)` entities are skipped with explicit notices rather than guessed.
+- Custom `@Convert` / `@Converter(autoApply = true)` columns and `@Inheritance(TABLE_PER_CLASS)` entities are skipped with explicit `SKIPPED` notices rather than guessed.
 - Soft-delete filters (`@SQLRestriction`, `@Where`, `@Filter`) are intentionally ignored so deleted rows loaded by native queries or audit paths are still checked.
+- Structured notice codes in `notices[]`: `CUSTOM_CONVERTER`, `UNSUPPORTED_INHERITANCE`, `MISSING_ID_COLUMN`, `MISSING_TABLE`, `MISSING_COLUMN`, `TYPE_MISMATCH`, `MISSING_TARGET_TABLE`, `MISSING_TARGET_COLUMN`, `MISSING_WATERMARK_COLUMN`, `INVALID_WATERMARK_COLUMN`.
 
 ## Architecture & Contributing
 

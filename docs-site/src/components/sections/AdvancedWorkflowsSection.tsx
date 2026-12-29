@@ -50,11 +50,11 @@ export function AdvancedWorkflowsSection() {
   --watermark-column updated_at \\
   --watermark-column audit_events=created_at`}
         />
-        <Callout kind="note" title="What happens if a table has no watermark column?">
-          If an entity&apos;s physical table lacks the resolved watermark column (or it isn&apos;t a temporal
-          type), <code className="font-mono">rowguard-jpa</code> skips that entity with a{' '}
-          <code className="font-mono">MISSING_WATERMARK_COLUMN</code> notice instead of crashing the whole
-          scan.
+        <Callout kind="note" title="What happens if a table has no valid watermark column?">
+          If an entity&apos;s physical table lacks the resolved watermark column, it emits{' '}
+          <code className="font-mono">MISSING_WATERMARK_COLUMN</code>; if the column exists with a
+          non-temporal type, it emits <code className="font-mono">INVALID_WATERMARK_COLUMN</code>. Both
+          skip the entity safely instead of failing the scan.
         </Callout>
       </section>
 
@@ -101,7 +101,7 @@ export function AdvancedWorkflowsSection() {
 
       <section id="wf-ci" className="scroll-mt-20 space-y-3">
         <h2 className="text-2xl font-bold text-slate-900 dark:text-slate-100">
-          GitHub Actions Workflow &amp; Artifact Reports
+          GitHub Actions Workflow &amp; JSON/HTML Reports
         </h2>
         <CodeBlock
           language="yaml"
@@ -154,6 +154,15 @@ jobs:
             target/rowguard-report.html
             target/rowguard-report.json`}
         />
+        <p className="text-sm text-slate-600 dark:text-slate-300">
+          The <code className="font-mono">--json</code> report serializes{' '}
+          <code className="font-mono">ScanResult</code> (<code className="font-mono">meta</code>,{' '}
+          <code className="font-mono">summaries</code>, <code className="font-mono">findings</code>,{' '}
+          <code className="font-mono">notices</code>) with ISO-8601 UTC timestamps. In golden-file tests,
+          call <code className="font-mono">JsonReporter.normalizeForGolden(result)</code> to normalize{' '}
+          <code className="font-mono">toolVersion</code>, timestamps, <code className="font-mono">durationMs</code>, and{' '}
+          <code className="font-mono">databaseVersion</code>.
+        </p>
       </section>
     </div>
   )

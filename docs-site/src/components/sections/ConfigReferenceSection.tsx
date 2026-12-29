@@ -71,7 +71,7 @@ export function ConfigReferenceSection() {
               <tr><td className="px-3.5 py-2">assumeDefaultLength / redactValues</td><td className="px-3.5 py-2">kebab / snake / camel</td><td className="px-3.5 py-2 font-sans">true | false</td></tr>
               <tr><td className="px-3.5 py-2">changedSince / watermarkColumns</td><td className="px-3.5 py-2">watermark-column(s)</td><td className="px-3.5 py-2 font-sans">ISO instant / comma-separated col or table=col</td></tr>
               <tr><td className="px-3.5 py-2">report / json / failOn / quiet / verbose</td><td className="px-3.5 py-2">html-report, json-report, fail-on</td><td className="px-3.5 py-2 font-sans">Paths, threshold, booleans</td></tr>
-              <tr><td className="px-3.5 py-2">hibernate.&lt;property&gt;</td><td className="px-3.5 py-2">e.g. hibernate.implicit_naming_strategy</td><td className="px-3.5 py-2 font-sans">Forwarded to Hibernate MetadataBuilder</td></tr>
+              <tr><td className="px-3.5 py-2">hibernate.&lt;setting&gt;</td><td className="px-3.5 py-2">e.g. hibernate.hibernate.implicit_naming_strategy</td><td className="px-3.5 py-2 font-sans">Strips leading <code className="font-mono">hibernate.</code> and passes &lt;setting&gt; to Hibernate</td></tr>
             </tbody>
           </table>
         </div>
@@ -113,8 +113,8 @@ report=target/rowguard-report.html
 json=target/rowguard-report.json
 failOn=error
 
-# Forwarded directly to Hibernate bootstrap
-hibernate.implicit_naming_strategy=org.hibernate.boot.model.naming.ImplicitNamingStrategyComponentPathImpl`}
+# CliConfigFile strips the outer 'hibernate.' prefix before calling applySetting(key, value)
+hibernate.hibernate.implicit_naming_strategy=org.hibernate.boot.model.naming.ImplicitNamingStrategyComponentPathImpl`}
         />
       </section>
     </div>

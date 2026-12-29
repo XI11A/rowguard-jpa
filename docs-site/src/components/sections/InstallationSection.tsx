@@ -125,17 +125,28 @@ java -jar rowguard-cli-2.0.0-all.jar rules`}
 
         <CodeBlock
           language="groovy"
-          title="Gradle (Kotlin / Groovy DSL with local Maven or internal registry)"
+          title="Gradle (Kotlin / Groovy DSL)"
           code={`repositories {
-  mavenLocal()
   mavenCentral()
+  mavenLocal()
 }
 
 dependencies {
   implementation("io.github.xi11a:rowguard-core:2.0.0")
+  implementation("io.github.xi11a:rowguard-spring-boot-starter:2.0.0") // optional Boot starter
   testImplementation("io.github.xi11a:rowguard-junit:2.0.0")
 }`}
         />
+
+        <p className="text-xs text-slate-600 dark:text-slate-400">
+          All six Maven Central artifacts under <code className="font-mono">io.github.xi11a</code>:{' '}
+          <code className="font-mono">rowguard-jpa</code> (POM),{' '}
+          <code className="font-mono">rowguard-core</code>,{' '}
+          <code className="font-mono">rowguard-cli</code>,{' '}
+          <code className="font-mono">rowguard-junit</code>,{' '}
+          <code className="font-mono">rowguard-maven-plugin</code>, and{' '}
+          <code className="font-mono">rowguard-spring-boot-starter</code>.
+        </p>
 
         <Callout kind="tip" title="JDBC drivers for library users">
           <code className="font-mono">rowguard-cli</code> and <code className="font-mono">rowguard-maven-plugin</code>{' '}
