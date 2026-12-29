@@ -1,4 +1,12 @@
-# rowguard-jpa
+<div align="center">
+  <a href="https://xi11a.github.io/rowguard-jpa/">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="docs/assets/logo-dark.png" />
+      <source media="(prefers-color-scheme: light)" srcset="docs/assets/logo-light.png" />
+      <img alt="RowGuard JPA — Read-only SQL scanner for Hibernate & JPA entity mappings" src="docs/assets/logo-light.png" width="520" />
+    </picture>
+  </a>
+</div>
 
 [![CI](https://github.com/xi11a/rowguard-jpa/actions/workflows/ci.yml/badge.svg)](https://github.com/xi11a/rowguard-jpa/actions/workflows/ci.yml)
 [![CodeQL](https://github.com/xi11a/rowguard-jpa/actions/workflows/codeql.yml/badge.svg)](https://github.com/xi11a/rowguard-jpa/actions/workflows/codeql.yml)

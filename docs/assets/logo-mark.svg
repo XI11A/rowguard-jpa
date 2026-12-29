@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="rg-shield-grad" x1="12" y1="6" x2="52" y2="58" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#14b8a6"/>
+      <stop offset="55%" stop-color="#0f766e"/>
+      <stop offset="100%" stop-color="#0a4f4a"/>
+    </linearGradient>
+    <linearGradient id="rg-edge-grad" x1="32" y1="5" x2="32" y2="59" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#99f6e4" stop-opacity="0.7"/>
+      <stop offset="100%" stop-color="#0d9488" stop-opacity="0.4"/>
+    </linearGradient>
+  </defs>
+  <!-- Shield silhouette -->
+  <path d="M32 5 L52.5 12.6 Q54 13.2 54 14.9 V30 C54 44.2 43.6 54.4 32 59 C20.4 54.4 10 44.2 10 30 V14.9 Q10 13.2 11.5 12.6 Z"
+        fill="url(#rg-shield-grad)" stroke="url(#rg-edge-grad)" stroke-width="1.6" stroke-linejoin="round"/>
+  <!-- Row 1 -->
+  <rect x="18" y="19" width="6" height="5.5" rx="2" fill="#99f6e4"/>
+  <rect x="26" y="19" width="20" height="5.5" rx="2" fill="#ffffff" fill-opacity="0.95"/>
+  <!-- Row 2 -->
+  <rect x="18" y="28" width="6" height="5.5" rx="2" fill="#99f6e4"/>
+  <rect x="26" y="28" width="20" height="5.5" rx="2" fill="#ffffff" fill-opacity="0.95"/>
+  <!-- Row 3 -->
+  <rect x="18" y="37" width="6" height="5.5" rx="2" fill="#5eead4"/>
+  <rect x="26" y="37" width="9" height="5.5" rx="2" fill="#5eead4" fill-opacity="0.9"/>
+  <!-- Verified seal badge -->
+  <circle cx="47.5" cy="45.5" r="11" fill="#042f2e" stroke="#5eead4" stroke-width="2.2"/>
+  <path d="M42.6 45.6 L45.9 48.9 L52.6 42.1" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

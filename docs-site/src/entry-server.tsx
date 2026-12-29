@@ -20,12 +20,19 @@ export function renderPage(sectionId: SectionId): {
     </StrictMode>,
   )
 
+  const ogImage = 'https://xi11a.github.io/rowguard-jpa/og-image.png'
+
   const head = [
     `<title>${escapeHtml(title)}</title>`,
     `<meta name="description" content="${escapeHtml(description)}" />`,
     `<meta property="og:title" content="${escapeHtml(title)}" />`,
     `<meta property="og:description" content="${escapeHtml(description)}" />`,
     `<meta property="og:type" content="website" />`,
+    `<meta property="og:image" content="${ogImage}" />`,
+    `<meta property="og:image:width" content="1280" />`,
+    `<meta property="og:image:height" content="640" />`,
+    `<meta name="twitter:card" content="summary_large_image" />`,
+    `<meta name="twitter:image" content="${ogImage}" />`,
   ].join('\n    ')
 
   return { html, head }

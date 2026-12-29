@@ -5,7 +5,6 @@ import {
   Menu,
   Moon,
   Search,
-  ShieldCheck,
   Sun,
   X,
 } from 'lucide-react'
@@ -25,6 +24,7 @@ import { SecuritySection } from './components/sections/SecuritySection'
 import { WorkaroundsSection } from './components/sections/WorkaroundsSection'
 import {
   ALL_NAV_ITEMS,
+  BASE_PATH,
   NAV_GROUPS,
   pathToSection,
   sectionToUrl,
@@ -176,9 +176,14 @@ export function App({ initialSection = 'overview' }: AppProps) {
               }}
               className="flex items-center gap-2.5 text-slate-900 dark:text-slate-50"
             >
-              <span className="flex h-7 w-7 items-center justify-center rounded-md bg-teal-700 text-white dark:bg-teal-500 dark:text-slate-950">
-                <ShieldCheck className="h-4 w-4" />
-              </span>
+              <img
+                src={`${BASE_PATH}/logo-mark.svg`}
+                alt=""
+                aria-hidden="true"
+                width={28}
+                height={28}
+                className="h-7 w-7 shrink-0"
+              />
               <span className="font-mono text-sm font-bold tracking-tight">rowguard-jpa</span>
               <span className="hidden rounded border border-slate-200 bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] font-medium text-slate-600 sm:inline-block dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
                 v2.0.0

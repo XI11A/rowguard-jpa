@@ -11,9 +11,28 @@ export function OverviewSection({ onNavigate }: SectionProps) {
   return (
     <div className="space-y-10">
       <section className="border-b border-slate-200 pb-8 dark:border-slate-800">
-        <p className="mb-2 text-xs font-semibold uppercase tracking-widest text-teal-700 dark:text-teal-400">
-          rowguard-jpa v2.0.0 Documentation
-        </p>
+        <div className="mb-4 flex items-center gap-3">
+          <img
+            src={`${BASE_PATH}/logo-mark.svg`}
+            alt="RowGuard JPA logo"
+            width={40}
+            height={40}
+            className="h-10 w-10 shrink-0 drop-shadow-xs"
+          />
+          <div>
+            <div className="flex items-center gap-2">
+              <span className="text-lg font-bold tracking-tight text-slate-900 dark:text-slate-50">
+                Row<span className="text-teal-600 dark:text-teal-400">Guard</span>
+              </span>
+              <span className="rounded border border-teal-700/25 bg-teal-50 px-1.5 py-0.5 font-mono text-[10px] font-bold text-teal-800 dark:border-teal-400/30 dark:bg-teal-950/60 dark:text-teal-300">
+                JPA
+              </span>
+            </div>
+            <p className="text-xs font-semibold uppercase tracking-widest text-teal-700 dark:text-teal-400">
+              v2.0.0 Documentation
+            </p>
+          </div>
+        </div>
         <h1 className="text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl dark:text-slate-50">
           Catch broken database rows before Hibernate fails in production
         </h1>
