@@ -393,6 +393,15 @@ export function App({ initialSection = 'overview' }: AppProps) {
                   </a>
                 </div>
               </div>
+              <img
+                referrerPolicy="no-referrer-when-downgrade"
+                src="https://static.scarf.sh/a.png?x-pxid=9d09edf4-f31f-40f5-82fa-85b6a474c8b6"
+                alt=""
+                aria-hidden="true"
+                width={1}
+                height={1}
+                className="pointer-events-none h-px w-px opacity-0"
+              />
             </footer>
           </div>
         </main>
